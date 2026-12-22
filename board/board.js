@@ -97,7 +97,7 @@ const catalog = {
     0,
     0,
     "M26 16v13M20 11a6 6 0 1 0 12 0a6 6 0 1 0-12 0",
-    "보드 어디에나 꽂을 수 있어요. 핀 머리를 끌면 이동하고 누르면 빠져요.",
+    "레일 안쪽은 고정·회전축, 레일 바로 위나 빈 곳은 멈춤 핀으로 꽂혀요. 놓은 뒤 바로 끌어 옮길 수 있어요.",
   ],
   bounce: [
     "고무줄",
@@ -570,12 +570,16 @@ function marble(x, y, fill, r = 10) {
 }
 const pinned = (o) => strip(o) && o.n === 2;
 function pinAt(e) {
-  const q = view ? view.point(e, 38) : point(e);
-  let best = 10,
+  const qHead = view ? view.point(e, 38) : point(e),
+    qMid = view ? view.point(e, 15) : qHead;
+  let best = 12,
     found;
   parts.forEach((o, i) => {
     if (o.k === "pin") {
-      const d = Math.hypot(o.x - q.x, o.y - q.y);
+      const d = Math.min(
+        Math.hypot(o.x - qHead.x, o.y - qHead.y),
+        Math.hypot(o.x - qMid.x, o.y - qMid.y),
+      );
       if (d < best) {
         best = d;
         found = { i, f: null };
@@ -583,7 +587,7 @@ function pinAt(e) {
       return;
     }
     if (!strip(o) || !o.n) return;
-    const p = local(o, q);
+    const p = local(o, qHead);
     for (const f of o.n === 2 ? ["u", "v"] : ["p"]) {
       const d = Math.hypot(p.x - (o[f] / 100 - 0.5) * o.l, p.y);
       if (d < best) {
@@ -848,9 +852,61 @@ function hit(o, p) {
       : Math.hypot(d.x, d.y) < w + 7;
   });
 }
+function snapPinToBall(pin, ball) {
+  let rail, qb;
+  for (const o of parts) {
+    if (!strip(o)) continue;
+    const q = local(o, ball);
+    if (Math.abs(q.x) <= o.l / 2 + 6 && Math.abs(q.y + 15) < 6) {
+      rail = o;
+      qb = q;
+      break;
+    }
+  }
+  const distSum = 10 + pin.r + 0.4;
+  if (rail) {
+    const downhill = Math.sin(rail.a * rad),
+      qp = local(rail, pin);
+    let side =
+      Math.abs(downhill) > 0.02
+        ? Math.sign(downhill)
+        : Math.sign(qp.x - qb.x) || 1;
+    if (Math.abs(qp.x - qb.x) > 10 && Math.sign(qp.x - qb.x) !== side)
+      side = Math.sign(qp.x - qb.x);
+    if (rail.n === 1) {
+      const dy = -10,
+        dx = Math.sqrt(Math.max(0, distSum * distSum - dy * dy));
+      return pos(rail, qb.x + side * dx, qb.y + dy);
+    }
+    const yPin = -(5 + pin.r),
+      dy = yPin - qb.y,
+      dx = Math.sqrt(Math.max(0, distSum * distSum - dy * dy));
+    return pos(rail, qb.x + side * dx, yPin);
+  }
+  const side = Math.sign(pin.x - ball.x) || 1;
+  return { x: ball.x + side * distSum, y: ball.y };
+}
 function snap(t) {
-  if (!$("snap").checked) return;
-  let best = 11,
+  if (!t || !$("snap").checked) return;
+  if (t.k === "pin") {
+    let bestBall = 24,
+      nearBall;
+    for (const o of parts) {
+      if (!isBall(o)) continue;
+      const d = Math.hypot(o.x - t.x, o.y - t.y);
+      if (d < bestBall) {
+        bestBall = d;
+        nearBall = o;
+      }
+    }
+    if (nearBall) {
+      const dest = snapPinToBall(t, nearBall);
+      t.x = clamp(dest.x, 0, 800);
+      t.y = clamp(dest.y, 0, 700);
+      return;
+    }
+  }
+  let best = t.k === "pin" ? 13 : 11,
     target;
   for (const o of parts) {
     if (t === o || !strip(o)) continue;
@@ -858,6 +914,18 @@ function snap(t) {
     if (isBall(t) && Math.abs(q.x) <= o.l / 2 && Math.abs(q.y + 15) < best) {
       best = Math.abs(q.y + 15);
       target = pos(o, q.x, -15);
+    }
+    if (t.k === "pin" && Math.abs(q.x) <= o.l / 2 + 4) {
+      const dyTop = -(5 + t.r),
+        dyBot = 5 + t.r + 0.5;
+      if (o.n === 2 && Math.abs(q.y - dyTop) < best) {
+        best = Math.abs(q.y - dyTop);
+        target = pos(o, q.x, dyTop);
+      }
+      if (Math.abs(q.y - dyBot) < best) {
+        best = Math.abs(q.y - dyBot);
+        target = pos(o, q.x, dyBot);
+      }
     }
     if (strip(t) && Math.abs(o.a - t.a) < 6) {
       const gap = Math.abs(q.x) - (o.l + t.l) / 2;
@@ -870,53 +938,38 @@ function snap(t) {
   }
   if (target) Object.assign(t, target);
 }
+function midPoint(e) {
+  return view ? view.point(e, 15) : point(e);
+}
 function boardPoint(e) {
   return view ? view.point(e, 0) : point(e);
 }
-// Test the visible strip through its full 3D depth, front to back.
-function railTarget(e) {
-  const front = point(e),
-    back = boardPoint(e);
-  let best;
+// Match only direct hits on rails that still need pins (< 2), and skip when aiming at a ball so stopper pins snap cleanly.
+function railTarget(e, moving = false) {
+  const mp = midPoint(e);
+  if (parts.some((o) => isBall(o) && Math.hypot(o.x - mp.x, o.y - mp.y) < 22))
+    return;
+  const probe = moving ? mp : point(e),
+    band = moving ? 4.5 : 5.5;
   for (let i = parts.length - 1; i >= 0; i--) {
     const o = parts[i];
-    if (!strip(o)) continue;
-    const a = local(o, front),
-      b = local(o, back);
-    let lo = 0,
-      hi = 1;
-    for (const [u, v, extent] of [
-      [a.x, b.x, o.l / 2 + 2],
-      [a.y, b.y, 7],
-    ]) {
-      if (Math.abs(u - v) < 1e-8) {
-        if (Math.abs(u) > extent) hi = -1;
-        continue;
-      }
-      const m = (-extent - u) / (v - u),
-        n = (extent - u) / (v - u);
-      lo = Math.max(lo, Math.min(m, n));
-      hi = Math.min(hi, Math.max(m, n));
+    if (!strip(o) || o.n >= 2) continue;
+    const q = local(o, probe);
+    if (Math.abs(q.x) <= o.l / 2 + 1 && Math.abs(q.y) <= band) {
+      return {
+        i,
+        o,
+        pin: clamp(round((q.x / o.l + 0.5) * 100), 2, 98),
+      };
     }
-    if (lo > hi || (best && best.depth <= lo)) continue;
-    best = {
-      i,
-      o,
-      depth: lo,
-      pin: clamp(round(((a.x + (b.x - a.x) * lo) / o.l + 0.5) * 100), 2, 98),
-    };
   }
-  return best;
 }
 function placePin(e, repeat = false, moving = false) {
-  const target = railTarget(e);
+  const target = railTarget(e, moving);
   if (target) {
     const { o, pin } = target;
-    if (o.n === 2 || (o.n === 1 && Math.abs(pin - o.p) < 3)) {
-      $("msg").textContent =
-        o.n === 2
-          ? "이미 핀 두 개로 고정됐어요"
-          : "첫 핀에서 조금 떨어진 곳을 눌러 주세요";
+    if (o.n === 1 && Math.abs(pin - o.p) < 3) {
+      $("msg").textContent = "첫 핀에서 조금 떨어진 곳을 눌러 주세요";
       return;
     }
     if (moving) parts.splice(sel, 1);
@@ -937,11 +990,12 @@ function placePin(e, repeat = false, moving = false) {
     return;
   }
   if (moving) return;
-  const p = boardPoint(e);
+  const p = midPoint(e);
   if (p.x < 0 || p.y < 0 || p.x > 800 || p.y > 700) return;
   checkpoint();
   const pin = unit("pin", p.x, p.y);
   parts.push(pin);
+  snap(pin);
   if (!repeat) {
     edit();
     sel = parts.length - 1;
@@ -1041,7 +1095,7 @@ for (let k of categories.flat()) {
     b.setPointerCapture(e.pointerId);
   };
   b.onpointerup = (e) => {
-    const p = k === "pin" ? boardPoint(e) : point(e),
+    const p = k === "pin" ? midPoint(e) : point(e),
       rect = canvas.getBoundingClientRect();
     if (
       e.clientX >= rect.left &&
@@ -1052,7 +1106,7 @@ for (let k of categories.flat()) {
     )
       k === "pin" ? placePin(e) : add(k, p);
     else {
-      if (k === "pin" && tool === "pin") {
+      if (tool === k) {
         edit();
         refresh();
         return;
@@ -1090,7 +1144,7 @@ canvas.onpointerdown = (e) => {
     return;
   }
 
-  if (tool === "pin") return placePin(e, true);
+  if (tool === "pin") return placePin(e, false);
   if (tool === "mount") return placePin(e);
   if (tool) {
     const p = point(e);
@@ -1113,10 +1167,11 @@ canvas.onpointerdown = (e) => {
   }
   if (!f && !picked)
     sel = parts.findLastIndex((t) =>
-      hit(t, view && isBall(t) ? view.point(e, 15) : p),
+      hit(t, view && (isBall(t) || t.k === "pin") ? midPoint(e) : p),
     );
   o = parts[sel];
   if (o) {
+    if (o.k === "pin" || isBall(o)) p = midPoint(e);
     canvas.setPointerCapture(e.pointerId);
     drag = {
       p,
@@ -1143,15 +1198,15 @@ canvas.onpointermove = (e) => {
   }
   let { o, f } = drag,
     t = parts[sel],
-    p = point(e);
+    p = t && (t.k === "pin" || isBall(t)) ? midPoint(e) : point(e);
   if (drag.picked?.f && strip(o) && Math.abs(local(o, p).y) > 19) {
     if (t.n === 2) t.p = f === "u" ? t.v : t.u;
     t.n--;
-    const dest = view ? view.point(e, 38) : p;
+    const dest = midPoint(e);
     const pin = unit("pin", clamp(dest.x, 0, 800), clamp(dest.y, 0, 700));
     parts.push(pin);
     sel = parts.length - 1;
-    drag = { ...drag, o: { ...pin }, p, f: null, picked: null };
+    drag = { ...drag, o: { ...pin }, p: dest, f: null, picked: null };
     panel();
     draw();
     return;
@@ -1190,7 +1245,7 @@ canvas.onpointermove = (e) => {
 canvas.onpointerup = (e) => {
   if (drag?.changed && parts[sel]?.k === "pin") placePin(e, false, true);
 
-  if (drag?.picked && !drag.changed) removePin(drag.picked.i, drag.picked.f);
+  if (drag?.picked?.f && !drag.changed) removePin(drag.picked.i, drag.picked.f);
 };
 canvas.onlostpointercapture = () => {
   if (drag?.changed && !drag.f) snap(parts[sel]);
