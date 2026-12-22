@@ -500,10 +500,15 @@ function stepPhysics(dt) {
   for (const b of bodies) {
     if (!b || b.isStatic || !pivot(b.o)) continue;
     if (b.boundsAngle) {
-      const angle = clamp(b.angle, b.boundsAngle[0], b.boundsAngle[1]);
-      if (angle !== b.angle) {
-        Body.setAngle(b, angle);
-        Body.setAngularVelocity(b, 0);
+      const [lo, hi] = b.boundsAngle;
+      if (b.angle < lo) {
+        const w = Math.max(0, b.angularVelocity);
+        Body.setAngle(b, lo);
+        Body.setAngularVelocity(b, w);
+      } else if (b.angle > hi) {
+        const w = Math.min(0, b.angularVelocity);
+        Body.setAngle(b, hi);
+        Body.setAngularVelocity(b, w);
       }
     }
     if (b.armOffset) {
@@ -1678,7 +1683,7 @@ function loadParts(arr) {
 function makeShowcase4() {
   const fixedRail = (x, y, l, a) => ({ ...unit("rail", x, y, l, a), n: 2 });
   const guardWall = (x, y, l) => ({ ...unit("wall", x, y, l, 90), n: 2 });
-  const stopPinFor = (rail, lx, bump = 1.4) => {
+  const stopPinFor = (rail, lx, bump = 1.2) => {
     const p = unit("pin", 0, 0),
       yPin = -5 - bump + p.r,
       dSum = 10 + p.r + 0.4,
@@ -1686,44 +1691,103 @@ function makeShowcase4() {
       side = Math.sign(Math.sin(rail.a * rad)) || 1;
     return Object.assign(p, pos(rail, lx + side * dx, yPin));
   };
-  const ang = 4.0;
-  const r1 = fixedRail(781, 125, 1330, ang),
-    r2 = fixedRail(878, 275, 1315, -ang),
-    r3 = fixedRail(810, 425, 1270, ang),
-    r4 = fixedRail(830, 580, 1410, -ang),
-    r5 = fixedRail(755, 740, 1380, ang),
-    r6 = fixedRail(872, 900, 1325, -ang),
-    lever = { ...unit("rail", 100, 380, 640, 90), n: 1, p: 28 };
-  return [
-    r1,
-    r2,
-    r3,
-    r4,
-    r5,
-    r6,
-    lever,
-    guardWall(55, 670, 150),
-    guardWall(1528, 200, 110),
-    guardWall(180, 350, 110),
-    guardWall(1528, 505, 110),
-    guardWall(1528, 825, 110),
-    guardWall(120, 985, 130),
-    Object.assign(unit("start", 0, 0), pos(r2, 580, -15)),
-    Object.assign(unit("waiting", 0, 0), pos(r3, 80, -15)),
-    stopPinFor(r3, 80, 1.4),
-    Object.assign(unit("waiting", 0, 0), pos(r5, 100, -15)),
-    stopPinFor(r5, 100, 1.4),
-    Object.assign(unit("waiting", 0, 0), pos(r1, -660, -15)),
-    stopPinFor(r1, -660, 1.4),
-    unit("goal", 195, 1020, 150, 0),
-  ];
+  const arr = [];
+  function zigzag(xL, xR, y0, dy, count, startDir, ang = 4.0, firstAngle = ang, lastAngle = ang) {
+    const rails = [],
+      span = xR - xL,
+      len = span - 42;
+    for (let i = 0; i < count; i++) {
+      const dir = i % 2 === 0 ? startDir : -startDir,
+        a = (i === 0 ? firstAngle : i === count - 1 ? lastAngle : ang) * dir,
+        cx = dir > 0 ? xL + len / 2 : xR - len / 2,
+        r = fixedRail(cx, y0 + i * dy, len, a);
+      rails.push(r);
+      arr.push(r);
+      if (i < count - 1) {
+        const wx = dir > 0 ? xR + 4 : xL - 4;
+        arr.push(guardWall(wx, y0 + i * dy + dy * 0.48, dy * 0.85));
+      }
+    }
+    return rails;
+  }
+
+  // 1구역 (좌측 9단 지그재그) — 구슬 A(주황) -> ① 세로지레 작동 -> 좌측 수집 레일
+  const z1 = zigzag(112, 420, 128, 86, 9, -1, 4.0, 4.0, 15.0);
+  z1[8].l = 328;
+  z1[8].x = 252;
+  z1[8].y = 838;
+  arr.push(Object.assign(unit("start", 0, 0), pos(z1[0], 115, -15)));
+
+  // 장치 ① 세로지레 (좌측 끝에서 아래 충격을 최상단으로 전달)
+  const v1 = { ...unit("rail", 78, 460, 840, 90), n: 1, p: 28 };
+  arr.push(v1);
+
+  // 상단 연결 다리 + 구슬 B1(파랑)
+  const bridge = fixedRail(272, 70, 372, 3.8),
+    b2 = Object.assign(unit("waiting", 0, 0), pos(bridge, -178, -15));
+  arr.push(bridge, b2, stopPinFor(bridge, -178, 1.0));
+
+  // 좌측 수집 레일 -> 중앙 도착통
+  arr.push(guardWall(18, 935, 86), fixedRail(388, 982, 725, 4.5));
+
+  // 2구역 (우상단 4단 장거리 지그재그) — 구슬 B1 -> ② 밀고 빠지기 카트
+  zigzag(455, 1560, 124, 96, 4, 1, 3.0, 3.0, 3.0);
+  arr.push(guardWall(446, 452, 95));
+
+  // 장치 ② 밀고 빠지기 (구슬 B1은 틈으로 빠져 전용 낙하통로로, 카트가 구슬 B2 출발)
+  const cBase = { x: 675, y: 502, a: 10 },
+    r2Feed = { ...fixedRail(0, 0, 225, 10), ...pos(cBase, -132.5, 0) },
+    r3In = { ...fixedRail(0, 0, 225, 10), ...pos(cBase, 132.5, 0) },
+    cart = { ...unit("cart", 0, 0, 96, 10), tab: -18, ...pos(cBase, 10, -10) },
+    b3 = { ...unit("waiting", 0, 0), ...pos(cBase, 76, -15) },
+    pB3 = { ...unit("pin", 0, 0), r: 3, ...pos(cBase, 82, -4) };
+  arr.push(r2Feed, r3In, cart, b3, pB3);
+
+  // 구슬 B1 전용 복귀 수로 -> 좌측 수집 레일
+  arr.push(
+    fixedRail(585, 574, 250, -7.5),
+    guardWall(428, 755, 360),
+    guardWall(464, 770, 330),
+  );
+
+  // 3구역 (우중단 3단 지그재그) — 구슬 B2 -> ③ 가로지레
+  const z3_0 = fixedRail(1218, 568, 610, 3.2),
+    z3_1 = fixedRail(1035, 656, 1040, -3.2),
+    z3_2 = fixedRail(968, 750, 980, 3.4);
+  arr.push(
+    z3_0,
+    guardWall(1564, 610, 88),
+    z3_1,
+    guardWall(474, 706, 88),
+    z3_2,
+    guardWall(1528, 762, 54),
+  );
+
+  // 장치 ③ 가로지레 (구슬 B2가 오른쪽을 눌러 빠지고, 왼쪽 끝이 구슬 B3을 올려 출발)
+  const h1 = { ...unit("rail", 1412, 822, 250, -9), n: 1, p: 51 },
+    h1RestPin = Object.assign(unit("pin", 0, 0), pos(h1, -95, 7.6)),
+    h1StopPin = Object.assign(unit("pin", 0, 0), pos(h1, 95, 42));
+  arr.push(h1, h1RestPin, h1StopPin);
+
+  // 우측 낙하 가이드 + 우측 수집 레일 -> 중앙 도착통
+  arr.push(guardWall(1564, 885, 190), fixedRail(1212, 982, 725, -4.5));
+
+  // 4구역 (하단 중앙 2단 지그재그) — 구슬 B3 -> 우측 수집 레일 -> 중앙 도착통
+  const z4_0 = fixedRail(908, 842, 774, -3.6),
+    b4 = Object.assign(unit("waiting", 0, 0), pos(z4_0, 377, -15)),
+    pB4 = stopPinFor(z4_0, 377, 0.9),
+    z4_1 = fixedRail(812, 922, 668, 3.4);
+  arr.push(z4_0, b4, pB4, guardWall(474, 882, 84), z4_1);
+
+  arr.push(unit("goal", 800, 1055, 150, 0));
+  return arr;
 }
 function openShowcase() {
   setBoardSize(1600, 1100);
   loadParts(makeShowcase4());
   $("front")?.click();
   $("msg").textContent =
-    "예시 작품 불러옴 (4구 최장 기록 · 약 56초) — ▶ 굴리기를 눌러 보세요!";
+    "예시 작품 불러옴 (4구 무충돌 · 세로지레·밀빠·가로지레 · 약 75초) — ▶ 굴리기를 눌러 보세요!";
 }
 if ($("showcaseBtn")) $("showcaseBtn").onclick = openShowcase;
 if ($("showcaseMenu")) $("showcaseMenu").onclick = openShowcase;
