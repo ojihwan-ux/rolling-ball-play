@@ -5032,15 +5032,90 @@ function shapes(o) {
   if (k === "rotor") list.push([0, 0, 10, l]);
   return list;
 }
+function rectCircleHits(cx, cy, w, h, q, r) {
+  const x1 = cx - w / 2,
+    x2 = cx + w / 2,
+    y1 = cy - h / 2,
+    y2 = cy + h / 2;
+  const R = Math.hypot(q.x, q.y);
+  if (R <= r) return [];
+  const phi = Math.atan2(q.y, q.x);
+  const dist2 = (p) => {
+    const dx = Math.max(x1 - p.x, 0, p.x - x2),
+      dy = Math.max(y1 - p.y, 0, p.y - y2);
+    return dx * dx + dy * dy;
+  };
+  const d0 = dist2(q);
+  const hits = [];
+  if (d0 <= r * r + 1e-6) {
+    // Already touching: block only directions that penetrate further.
+    const dp = dist2(vec(q.x, q.y, -0.004)),
+      dm = dist2(vec(q.x, q.y, 0.004));
+    if (dp <= d0 + 1e-9 && dp <= r * r + 1e-6) hits.push(0.0001);
+    if (dm <= d0 + 1e-9 && dm <= r * r + 1e-6) hits.push(-0.0001);
+    return hits;
+  }
+  const norm = (a) =>
+    ((((a + Math.PI) % (2 * Math.PI)) + 2 * Math.PI) % (2 * Math.PI)) - Math.PI;
+  const tryPoint = (px, py) => hits.push(norm(phi - Math.atan2(py, px)));
+  for (const y of [y1 - r, y2 + r]) {
+    if (Math.abs(y) <= R) {
+      const x = Math.sqrt(Math.max(0, R * R - y * y));
+      for (const sx of [-x, x]) if (sx >= x1 && sx <= x2) tryPoint(sx, y);
+    }
+  }
+  for (const x of [x1 - r, x2 + r]) {
+    if (Math.abs(x) <= R) {
+      const y = Math.sqrt(Math.max(0, R * R - x * x));
+      for (const sy of [-y, y]) if (sy >= y1 && sy <= y2) tryPoint(x, sy);
+    }
+  }
+  for (const ux of [x1, x2]) {
+    for (const uy of [y1, y2]) {
+      const d = Math.hypot(ux, uy);
+      if (d < 1e-9 || d > R + r || d < Math.abs(R - r)) continue;
+      const cosA = (R * R + d * d - r * r) / (2 * R * d);
+      if (Math.abs(cosA) > 1) continue;
+      const base = Math.atan2(uy, ux),
+        da = Math.acos(cosA);
+      hits.push(norm(phi - (base + da)), norm(phi - (base - da)));
+    }
+  }
+  return hits;
+}
+function stops(o, anchor) {
+  let lo = -o.limit * rad,
+    hi = -lo;
+  if (o.k === "rotor") return null;
+  const ax = axle(o);
+  const rects = shapes(o)
+    .filter((s) => s[3] && !s[4])
+    .map(([x, y, w, h]) => [x - ax, y, w, h]);
+  for (const pin of parts) {
+    if (pin.k !== "pin") continue;
+    const q = vec(pin.x - anchor.x, pin.y - anchor.y, -o.a * rad);
+    for (const [cx, cy, w, h] of rects) {
+      for (const th of rectCircleHits(cx, cy, w, h, q, pin.r)) {
+        if (th > 0 && th < hi) hi = th <= 0.0002 ? 0 : th;
+        if (th < 0 && th > lo) lo = th >= -0.0002 ? 0 : th;
+      }
+    }
+  }
+  return [o.a * rad + lo, o.a * rad + hi];
+}
 function launch() {
-  engine = Engine.create({ positionIterations: 10, constraintIterations: 6 });
+  engine = Engine.create({
+    positionIterations: 10,
+    velocityIterations: 6,
+    constraintIterations: 6,
+  });
   engine.gravity.scale = 0.007;
   balls = [];
   hits = 0;
   time = 0;
   function ball(p, waiting) {
     const b = Bodies.polygon(p.x, p.y, 40, 10, {
-      restitution: 0.2,
+      restitution: 0.05,
       friction: 0.12,
       frictionStatic: 0.02,
       frictionAir: 0.0006,
@@ -5057,11 +5132,25 @@ function launch() {
       ball(o, k === "waiting");
       return;
     }
+    const density =
+      k === "cart"
+        ? 0.00016
+        : k === "stick" || k === "ruler"
+          ? 0.00045
+          : strip(o)
+            ? 0.00022
+            : k === "domino"
+              ? 0.0012
+              : 0.0006;
     const opts = {
       isStatic: !dynamic,
       friction: free(o) ? 0.11 : k === "slow" ? 0.95 : 0.22,
-      restitution: ["bounce", "bumper"].includes(k) ? 0.92 : 0.08,
-      density: strip(o) ? 0.00011 : 0.001,
+      restitution: ["bounce", "bumper"].includes(k)
+        ? 0.92
+        : k === "pin"
+          ? 0.1
+          : 0.04,
+      density,
       frictionAir: 0.025,
     };
     const pieces = shapes(o).map(([x, y, w, h, a = 0]) =>
@@ -5071,28 +5160,34 @@ function launch() {
     );
     const b =
       pieces.length === 1 ? pieces[0] : Body.create({ ...opts, parts: pieces });
+    b.restitution = opts.restitution;
     const offset = { ...b.position },
       anchor = pos(o, axle(o)),
       center = pos(o, offset.x, offset.y);
     Body.setAngle(b, o.a * rad);
     Body.setPosition(b, center);
     Object.assign(b, { offset, anchor, o });
+    if (k === "pin") b.collisionFilter.mask = 0xffffffff ^ 2;
     Composite.add(engine.world, b);
-    if (pivot(o))
-      Composite.add(
-        engine.world,
-        Constraint.create({
-          pointA: anchor,
-          bodyB: b,
-          pointB: vec(axle(o) - offset.x, -offset.y, b.angle),
-          length: 0,
-          stiffness: 1,
-        }),
-      );
+    if (pivot(o)) {
+      const d = vec(offset.x - axle(o), offset.y, b.angle);
+      b.armOffset = d;
+      b.boundsAngle = stops(o, anchor);
+      if (o.k !== "rotor") b.collisionFilter.category = 2;
+      Body.setInertia(b, b.inertia + b.mass * (d.x * d.x + d.y * d.y));
+      Body.setCentre(b, anchor);
+      b.inverseMass = 0;
+      b.offset = { x: axle(o), y: 0 };
+    }
     return b;
   });
   function contacts(e) {
-    for (const { bodyA, bodyB } of e.pairs) {
+    for (const pair of e.pairs) {
+      const { bodyA, bodyB } = pair;
+      if (balls.includes(bodyA.parent) && balls.includes(bodyB.parent)) {
+        pair.restitution = 0.65;
+        continue;
+      }
       const b = bodyA.parent.o ? bodyA.parent : bodyB.parent,
         other = b === bodyA.parent ? bodyB.parent : bodyA.parent;
       if (!balls.includes(other)) continue;
@@ -5115,23 +5210,39 @@ function launch() {
   }
   Events.on(engine, "collisionStart collisionActive", contacts);
 }
-function tick() {
-  Engine.update(engine, 1000 / 240);
-  time += 1 / 240;
+function stepPhysics(dt) {
+  for (const b of bodies) {
+    if (!b?.armOffset) continue;
+    const d = vec(b.armOffset.x, b.armOffset.y, b.angle - b.o.a * rad);
+    b.torque = d.x * b.mass * engine.gravity.scale;
+    b.force.y = -b.mass * engine.gravity.scale;
+  }
+  Engine.update(engine, dt);
   for (const b of bodies) {
     if (!b || b.isStatic || !pivot(b.o)) continue;
-    const o = b.o;
-    if (o.k !== "rotor") {
-      const angle =
-        o.a * rad + clamp(b.angle - o.a * rad, -o.limit * rad, o.limit * rad);
+    if (b.boundsAngle) {
+      const angle = clamp(b.angle, b.boundsAngle[0], b.boundsAngle[1]);
       if (angle !== b.angle) {
         Body.setAngle(b, angle);
         Body.setAngularVelocity(b, 0);
       }
     }
-    const v = vec(axle(o) - b.offset.x, -b.offset.y, b.angle);
-    Body.setPosition(b, { x: b.anchor.x - v.x, y: b.anchor.y - v.y });
+    if (b.armOffset) {
+      Body.setPosition(b, b.anchor);
+      Body.setVelocity(b, { x: 0, y: 0 });
+      b.positionImpulse.x = b.positionImpulse.y = 0;
+    }
   }
+}
+function tick() {
+  const fast = balls.some((b) => !b.done && Math.hypot(b.velocity.x, b.velocity.y) > 24);
+  if (fast) {
+    stepPhysics(1000 / 480);
+    stepPhysics(1000 / 480);
+  } else {
+    stepPhysics(1000 / 240);
+  }
+  time += 1 / 240;
   for (const b of balls) {
     if (b.done) continue;
     let { x, y } = b.position;
@@ -5990,6 +6101,10 @@ function frame(now) {
   }
   last = now;
   requestAnimationFrame(frame);
+}
+panel();
+draw();
+requestAnimationFrame(frame);
 }
 panel();
 draw();
