@@ -878,7 +878,7 @@ function snapPinToBall(pin, ball) {
         dx = Math.sqrt(Math.max(0, distSum * distSum - dy * dy));
       return pos(rail, qb.x + side * dx, qb.y + dy);
     }
-    const yPin = -(5 + pin.r),
+    const yPin = -6.8 + pin.r,
       dy = yPin - qb.y,
       dx = Math.sqrt(Math.max(0, distSum * distSum - dy * dy));
     return pos(rail, qb.x + side * dx, yPin);
@@ -916,7 +916,7 @@ function snap(t) {
       target = pos(o, q.x, -15);
     }
     if (t.k === "pin" && Math.abs(q.x) <= o.l / 2 + 4) {
-      const dyTop = -(5 + t.r),
+      const dyTop = -6.8 + t.r,
         dyBot = 5 + t.r + 0.5;
       if (o.n === 2 && Math.abs(q.y - dyTop) < best) {
         best = Math.abs(q.y - dyTop);
