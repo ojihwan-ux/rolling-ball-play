@@ -572,7 +572,7 @@ const pinned = (o) => strip(o) && o.n === 2;
 function pinAt(e) {
   const qHead = view ? view.point(e, 38) : point(e),
     qMid = view ? view.point(e, 15) : qHead;
-  let best = 12,
+  let best = e.pointerType === "touch" ? 24 : 12,
     found;
   parts.forEach((o, i) => {
     if (o.k === "pin") {
@@ -841,15 +841,15 @@ function point(e) {
 function local(o, p) {
   return vec(p.x - o.x, p.y - o.y, -o.a * rad);
 }
-function hit(o, p) {
+function hit(o, p, pad = 0) {
   let q = local(o, p);
-  if (isBall(o)) return Math.hypot(q.x, q.y) < 18;
-  if (Math.hypot(q.x, q.y) < 10) return true;
+  if (isBall(o)) return Math.hypot(q.x, q.y) < 18 + pad;
+  if (Math.hypot(q.x, q.y) < 10 + pad) return true;
   return shapes(o).some(([x, y, w, h, a = 0]) => {
     let d = vec(q.x - x, q.y - y, -a);
     return h
-      ? Math.abs(d.x) < w / 2 + 7 && Math.abs(d.y) < h / 2 + 8
-      : Math.hypot(d.x, d.y) < w + 7;
+      ? Math.abs(d.x) < w / 2 + 7 + pad && Math.abs(d.y) < h / 2 + 8 + pad
+      : Math.hypot(d.x, d.y) < w + 7 + pad;
   });
 }
 function snapPinToBall(pin, ball) {
@@ -1132,12 +1132,17 @@ for (let k of categories.flat()) {
   $("tools").append(b);
 }
 show(0);
+canvas.addEventListener("pinchstart", () => {
+  drag = null;
+});
 canvas.onpointerdown = (e) => {
   if (drag) return;
+  const touch = e.pointerType === "touch",
+    pad = touch ? 10 : 0;
   const picked = !engine && pinAt(e);
   if (tool === "erase") {
     if (picked) return removePin(picked.i, picked.f);
-    const i = parts.findLastIndex((o) => hit(o, point(e)));
+    const i = parts.findLastIndex((o) => hit(o, point(e), pad));
     if (i >= 0) {
       checkpoint();
       parts.splice(i, 1);
@@ -1168,17 +1173,21 @@ canvas.onpointerdown = (e) => {
     let q = local(o, p);
     f = handles(o)
       .sort((a, b) => Math.abs(q.x - a[1]) - Math.abs(q.x - b[1]))
-      .find(([, x]) => Math.hypot(q.x - x, q.y) < 13)?.[0];
+      .find(([, x]) => Math.hypot(q.x - x, q.y) < (touch ? 26 : 13))?.[0];
   }
   if (!f && !picked)
     sel = parts.findLastIndex((t) =>
-      hit(t, view && (isBall(t) || t.k === "pin") ? midPoint(e) : p),
+      hit(t, view && (isBall(t) || t.k === "pin") ? midPoint(e) : p, pad),
     );
   o = parts[sel];
   if (o) {
     if (o.k === "pin" || isBall(o)) p = midPoint(e);
-    canvas.setPointerCapture(e.pointerId);
+    try {
+      canvas.setPointerCapture(e.pointerId);
+    } catch {}
     drag = {
+      id: e.pointerId,
+      touch,
       p,
       f,
       o: { ...o },
@@ -1193,10 +1202,11 @@ canvas.onpointerdown = (e) => {
   draw();
 };
 canvas.onpointermove = (e) => {
-  if (!drag) return;
+  if (!drag || drag.id !== e.pointerId) return;
   if (
     !drag.changed &&
-    Math.hypot(e.clientX - drag.clientX, e.clientY - drag.clientY) < 4
+    Math.hypot(e.clientX - drag.clientX, e.clientY - drag.clientY) <
+      (drag.touch ? 8 : 4)
   )
     return;
   if (!drag.changed) {
@@ -1250,9 +1260,13 @@ canvas.onpointermove = (e) => {
   draw();
 };
 canvas.onpointerup = (e) => {
-  if (drag?.changed && parts[sel]?.k === "pin") placePin(e, false, true);
-
-  if (drag?.picked?.f && !drag.changed) removePin(drag.picked.i, drag.picked.f);
+  if (!drag || drag.id !== e.pointerId) return;
+  if (drag.changed && parts[sel]?.k === "pin") placePin(e, false, true);
+  if (drag.picked?.f && !drag.changed) removePin(drag.picked.i, drag.picked.f);
+};
+canvas.onpointercancel = () => {
+  drag = null;
+  refresh();
 };
 canvas.onlostpointercapture = () => {
   if (drag?.changed && !drag.f) snap(parts[sel]);

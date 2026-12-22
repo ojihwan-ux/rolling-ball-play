@@ -2,14 +2,23 @@
 <html lang="ko">
   <meta charset="UTF-8" /><meta
     name="viewport"
-    content="width=device-width, initial-scale=1"
+    content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no, viewport-fit=cover"
   /><title>롤링볼 공방 · 3D</title
   ><style>
     * {
       box-sizing: border-box;
+      -webkit-tap-highlight-color: transparent;
     }
+    html,
     body {
       margin: 0;
+      overflow: hidden;
+      overscroll-behavior: none;
+      user-select: none;
+      -webkit-user-select: none;
+      -webkit-touch-callout: none;
+    }
+    body {
       color: #243448;
       font:
         14px/1.5 "Pretendard",
@@ -28,6 +37,7 @@
       color: inherit;
       cursor: pointer;
       text-decoration: none;
+      touch-action: manipulation;
     }
     button,
     select {
@@ -131,6 +141,7 @@
       color: #bb4034;
     }
     main {
+      height: calc(100vh - 68px);
       height: calc(100dvh - 68px);
       display: grid;
       grid-template-columns: 246px minmax(0, 1fr);
@@ -138,6 +149,7 @@
     aside {
       background: white;
       overflow: auto;
+      -webkit-overflow-scrolling: touch;
       scrollbar-width: thin;
       padding: 19px 16px;
     }
@@ -314,6 +326,42 @@
     }
     #tips summary {
       padding: 6px 0;
+    }
+    @media (max-width: 1024px) {
+      header {
+        padding: 0 12px;
+        gap: 6px;
+      }
+      main {
+        grid-template-columns: 214px minmax(0, 1fr);
+      }
+      aside {
+        padding: 14px 12px;
+      }
+      .bar {
+        flex-wrap: wrap;
+        gap: 6px;
+        padding: 8px 12px;
+      }
+      .bar button {
+        padding: 7px 10px;
+        font-size: 12px;
+      }
+    }
+    @media (pointer: coarse) {
+      button,
+      select {
+        min-height: 38px;
+      }
+      .bar button,
+      footer button,
+      footer select {
+        min-height: 36px;
+        padding: 7px 12px;
+      }
+      #props .sel-row button {
+        min-height: 36px;
+      }
     }
     @media (max-width: 760px) {
       header {
@@ -500,6 +548,6 @@
     </section>
   </main>
   <script src="matter.min.js"></script>
-  <script src="view.js?v=3d1"></script>
-  <script src="board.js?v=3d1"></script>
+  <script src="view.js?v=tab1"></script>
+  <script src="board.js?v=tab1"></script>
 </html>
