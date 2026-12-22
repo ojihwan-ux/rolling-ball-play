@@ -265,6 +265,14 @@
       cursor: crosshair;
       filter: drop-shadow(10px 16px 15px #0c1b2988);
     }
+    #marquee {
+      position: absolute;
+      pointer-events: none;
+      border: 1.5px solid #22c5a8;
+      background: rgba(34, 197, 168, 0.16);
+      border-radius: 4px;
+      z-index: 5;
+    }
     footer {
       padding: 8px 18px 14px;
     }
@@ -535,6 +543,7 @@
         >
       </div>
       <canvas id="board" width="1600" height="1400"></canvas>
+      <div id="marquee" hidden></div>
       <footer>
         <span id="msg"></span>
         <div class="row">
@@ -548,6 +557,6 @@
     </section>
   </main>
   <script src="matter.min.js"></script>
-  <script src="view.js?v=pin2"></script>
-  <script src="board.js?v=draw1"></script>
+  <script src="view.js?v=box1"></script>
+  <script src="board.js?v=box1"></script>
 </html>

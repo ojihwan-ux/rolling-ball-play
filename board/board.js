@@ -188,8 +188,10 @@ function unit(k, x, y, l = catalog[k][1], a = catalog[k][2]) {
 }
 let parts = [],
   sel = -1,
+  multi = new Set(),
   tool = "",
   drag,
+  marquee,
   history = [],
   engine,
   running = false,
@@ -626,7 +628,7 @@ function handles(o) {
 function paint(o, i) {
   const { k, l } = o,
     b = engine && bodies[i],
-    chosen = !engine && sel === i;
+    chosen = !engine && (sel === i || multi.has(i));
   c.save();
   if (b) {
     c.translate(b.position.x, b.position.y);
@@ -698,6 +700,7 @@ function draw() {
       balls,
       engine,
       sel,
+      multi,
       shapes,
       pinned,
       pivot,
@@ -754,10 +757,64 @@ function measure(o) {
   }
   return "";
 }
+function clearSel() {
+  sel = -1;
+  multi.clear();
+}
 function panel() {
-  const o = parts[sel],
-    box = $("props");
+  const box = $("props");
   box.replaceChildren();
+  if (multi.size > 1) {
+    $("inspector").hidden = false;
+    const head = document.createElement("div");
+    head.className = "sel-head";
+    const nameEl = document.createElement("span");
+    nameEl.textContent = multi.size + "개 선택됨";
+    const closeBtn = document.createElement("button");
+    closeBtn.textContent = "×";
+    closeBtn.title = "선택 해제";
+    closeBtn.onclick = () => {
+      edit();
+      clearSel();
+      refresh();
+    };
+    head.append(nameEl, closeBtn);
+    box.append(head);
+    const actions = document.createElement("div");
+    actions.className = "sel-row";
+    for (const name of ["복제", "삭제"]) {
+      const b = document.createElement("button");
+      b.textContent = name;
+      if (name === "삭제") b.id = "del";
+      b.onclick = () => {
+        checkpoint();
+        edit();
+        const idxs = [...multi].sort((a, b) => a - b);
+        if (name === "삭제") {
+          for (let j = idxs.length - 1; j >= 0; j--) parts.splice(idxs[j], 1);
+          clearSel();
+        } else {
+          const added = [];
+          for (const i of idxs) {
+            const copy = {
+              ...parts[i],
+              x: clamp(parts[i].x + 20, 0, 800),
+              y: clamp(parts[i].y + 20, 0, 700),
+            };
+            parts.push(copy);
+            added.push(parts.length - 1);
+          }
+          sel = -1;
+          multi = new Set(added);
+        }
+        refresh();
+      };
+      actions.append(b);
+    }
+    box.append(actions);
+    return;
+  }
+  const o = parts[sel];
   $("inspector").hidden = !o;
   if (!o) return;
 
@@ -770,7 +827,7 @@ function panel() {
   closeBtn.title = "선택 해제";
   closeBtn.onclick = () => {
     edit();
-    sel = -1;
+    clearSel();
     refresh();
   };
   head.append(nameEl, closeBtn);
@@ -1010,6 +1067,7 @@ function add(k, p) {
   checkpoint();
   edit();
   parts.push(unit(k, p.x, p.y));
+  multi.clear();
   sel = parts.length - 1;
   snap(parts[sel]);
   refresh();
@@ -1052,7 +1110,7 @@ function show(i) {
 $("erase").onclick = () => {
   const on = tool !== "erase";
   edit();
-  sel = -1;
+  clearSel();
   if (on) tool = "erase";
   $("orbit").classList.remove("active");
   $("pan")?.classList.remove("active");
@@ -1064,10 +1122,10 @@ $("more").onclick = (e) => {
 document.addEventListener("keydown", (e) => {
   if (e.key === "Escape") {
     edit();
-    sel = -1;
+    clearSel();
     refresh();
   }
-  if (e.key === "Delete" && sel >= 0) $("del")?.click();
+  if (e.key === "Delete" && (sel >= 0 || multi.size > 1)) $("del")?.click();
 });
 for (let k of categories.flat()) {
   let b = document.createElement("button"),
@@ -1141,15 +1199,61 @@ for (let k of categories.flat()) {
   $("tools").append(b);
 }
 show(0);
+function partScreenPoints(o) {
+  const toScreen = (x, y) => {
+    if (view?.screen) return view.screen(x, y, 15);
+    const r = canvas.getBoundingClientRect();
+    return { x: r.left + (x / 800) * r.width, y: r.top + (y / 700) * r.height };
+  };
+  if (!o.l) return [toScreen(o.x, o.y)];
+  const pts = [];
+  for (const t of [-0.5, -0.25, 0, 0.25, 0.5]) {
+    const p = pos(o, t * o.l, 0);
+    pts.push(toScreen(p.x, p.y));
+  }
+  return pts;
+}
+function finishMarquee() {
+  const m = marquee;
+  marquee = null;
+  const boxEl = $("marquee");
+  if (boxEl) boxEl.hidden = true;
+  if (!m) return;
+  if (m.active) {
+    const x1 = Math.min(m.x0, m.x1),
+      x2 = Math.max(m.x0, m.x1),
+      y1 = Math.min(m.y0, m.y1),
+      y2 = Math.max(m.y0, m.y1);
+    const found = [];
+    parts.forEach((o, i) => {
+      if (
+        partScreenPoints(o).some(
+          (pt) => pt.x >= x1 && pt.x <= x2 && pt.y >= y1 && pt.y <= y2,
+        )
+      )
+        found.push(i);
+    });
+    if (found.length === 1) {
+      sel = found[0];
+      multi.clear();
+    } else if (found.length > 1) {
+      sel = -1;
+      multi = new Set(found);
+    } else clearSel();
+  }
+  refresh();
+}
 canvas.addEventListener("pinchstart", () => {
   drag = null;
+  if (marquee) finishMarquee();
 });
 canvas.onpointerdown = (e) => {
-  if (drag) return;
+  if (drag || marquee) return;
   const touch = e.pointerType === "touch",
     pad = touch ? 10 : 0;
   const picked = !engine && pinAt(e);
   if (tool === "erase") {
+    clearSel();
     if (picked) return removePin(picked.i, picked.f);
     const i = parts.findLastIndex((o) => hit(o, point(e), pad));
     if (i >= 0) {
@@ -1160,8 +1264,14 @@ canvas.onpointerdown = (e) => {
     return;
   }
 
-  if (tool === "pin") return placePin(e, false);
-  if (tool === "mount") return placePin(e);
+  if (tool === "pin") {
+    multi.clear();
+    return placePin(e, false);
+  }
+  if (tool === "mount") {
+    multi.clear();
+    return placePin(e);
+  }
   if (tool) {
     const p = point(e);
     if (p.x >= 0 && p.x <= 800 && p.y >= 0 && p.y <= 700) {
@@ -1191,7 +1301,33 @@ canvas.onpointerdown = (e) => {
   let p = point(e),
     o = parts[sel],
     f;
+  // If multiple parts are selected and user grabs any selected part, drag the entire group together!
+  if (multi.size > 1) {
+    const hitIdx = picked
+      ? picked.i
+      : parts.findLastIndex((t) =>
+          hit(t, view && (isBall(t) || t.k === "pin") ? midPoint(e) : p, pad),
+        );
+    if (hitIdx >= 0 && multi.has(hitIdx)) {
+      try {
+        canvas.setPointerCapture(e.pointerId);
+      } catch {}
+      drag = {
+        id: e.pointerId,
+        touch,
+        p: midPoint(e),
+        f: "group",
+        group: [...multi].map((i) => ({ i, x: parts[i].x, y: parts[i].y })),
+        clientX: e.clientX,
+        clientY: e.clientY,
+      };
+      panel();
+      draw();
+      return;
+    }
+  }
   if (picked) {
+    multi.clear();
     sel = picked.i;
     o = parts[sel];
     f = picked.f;
@@ -1201,10 +1337,12 @@ canvas.onpointerdown = (e) => {
       .sort((a, b) => Math.abs(q.x - a[1]) - Math.abs(q.x - b[1]))
       .find(([, x]) => Math.hypot(q.x - x, q.y) < (touch ? 26 : 13))?.[0];
   }
-  if (!f && !picked)
+  if (!f && !picked) {
+    multi.clear();
     sel = parts.findLastIndex((t) =>
       hit(t, view && (isBall(t) || t.k === "pin") ? midPoint(e) : p, pad),
     );
+  }
   o = parts[sel];
   if (o) {
     if (o.k === "pin" || isBall(o)) p = midPoint(e);
@@ -1222,12 +1360,44 @@ canvas.onpointerdown = (e) => {
       clientY: e.clientY,
     };
   } else {
-    view?.startDrag?.(e, "pan");
+    clearSel();
+    try {
+      canvas.setPointerCapture(e.pointerId);
+    } catch {}
+    marquee = {
+      id: e.pointerId,
+      x0: e.clientX,
+      y0: e.clientY,
+      x1: e.clientX,
+      y1: e.clientY,
+      active: false,
+    };
   }
   panel();
   draw();
 };
 canvas.onpointermove = (e) => {
+  if (marquee && marquee.id === e.pointerId) {
+    marquee.x1 = e.clientX;
+    marquee.y1 = e.clientY;
+    if (
+      !marquee.active &&
+      Math.hypot(marquee.x1 - marquee.x0, marquee.y1 - marquee.y0) >= 6
+    )
+      marquee.active = true;
+    if (marquee.active) {
+      const boxEl = $("marquee"),
+        sr = canvas.parentElement.getBoundingClientRect();
+      if (boxEl) {
+        boxEl.hidden = false;
+        boxEl.style.left = Math.min(marquee.x0, marquee.x1) - sr.left + "px";
+        boxEl.style.top = Math.min(marquee.y0, marquee.y1) - sr.top + "px";
+        boxEl.style.width = Math.abs(marquee.x1 - marquee.x0) + "px";
+        boxEl.style.height = Math.abs(marquee.y1 - marquee.y0) + "px";
+      }
+    }
+    return;
+  }
   if (!drag || drag.id !== e.pointerId) return;
   if (
     !drag.changed &&
@@ -1238,6 +1408,27 @@ canvas.onpointermove = (e) => {
   if (!drag.changed) {
     if (drag.f !== "draw") checkpoint();
     drag.changed = true;
+  }
+  if (drag.f === "group") {
+    const p = midPoint(e);
+    let minDx = -Infinity,
+      maxDx = Infinity,
+      minDy = -Infinity,
+      maxDy = Infinity;
+    for (const item of drag.group) {
+      minDx = Math.max(minDx, -item.x);
+      maxDx = Math.min(maxDx, 800 - item.x);
+      minDy = Math.max(minDy, -item.y);
+      maxDy = Math.min(maxDy, 700 - item.y);
+    }
+    const dx = clamp(p.x - drag.p.x, minDx, maxDx),
+      dy = clamp(p.y - drag.p.y, minDy, maxDy);
+    for (const item of drag.group) {
+      parts[item.i].x = item.x + dx;
+      parts[item.i].y = item.y + dy;
+    }
+    draw();
+    return;
   }
   let { o, f } = drag,
     t = parts[sel],
@@ -1305,15 +1496,21 @@ canvas.onpointermove = (e) => {
   draw();
 };
 canvas.onpointerup = (e) => {
+  if (marquee && marquee.id === e.pointerId) return finishMarquee();
   if (!drag || drag.id !== e.pointerId) return;
   if (drag.changed && parts[sel]?.k === "pin") placePin(e, false, true);
   if (drag.picked?.f && !drag.changed) removePin(drag.picked.i, drag.picked.f);
 };
 canvas.onpointercancel = () => {
+  if (marquee) {
+    marquee.active = false;
+    finishMarquee();
+  }
   drag = null;
   refresh();
 };
 canvas.onlostpointercapture = () => {
+  if (marquee) finishMarquee();
   if (drag?.changed && !drag.f) snap(parts[sel]);
   drag = null;
   refresh();
@@ -1326,7 +1523,7 @@ $("run").onclick = () => {
       return;
     }
     edit();
-    sel = -1;
+    clearSel();
     panel();
     if (window.AudioContext) audio ??= new AudioContext();
     launch();
@@ -1343,7 +1540,7 @@ $("undo").onclick = () => {
   if (history.length) {
     edit();
     parts = JSON.parse(history.pop());
-    sel = -1;
+    clearSel();
     refresh();
   }
 };
@@ -1351,7 +1548,7 @@ function loadParts(arr) {
   checkpoint();
   edit();
   parts = arr;
-  sel = -1;
+  clearSel();
   refresh();
 }
 $("clear").onclick = () => loadParts([]);
