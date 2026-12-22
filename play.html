@@ -483,7 +483,7 @@
           ><button>장치</button>
         </nav>
         <div id="tools"></div>
-        <small>부품을 끌어 놓거나, 선택한 뒤 보드를 눌러 보세요.</small>
+        <small>부품을 선택한 뒤 보드를 누르거나, 띠는 시작점에서 끝점으로 끌어 놓아요.</small>
       </div>
       <div id="inspector" hidden>
         <div id="props"></div>
@@ -5806,6 +5806,14 @@ function add(k, p) {
   snap(parts[sel]);
   refresh();
 }
+const drawable = (k) =>
+  ["rail", "wall", "stick", "ruler", "straw", "tube", "bumps", "slow", "bounce"].includes(k);
+function uprightAngle(dx, dy) {
+  let a = Math.atan2(dy, dx) / rad;
+  if (a > 90) a -= 180;
+  else if (a <= -90) a += 180;
+  return a <= -89.99 ? 90 : a;
+}
 const categories = [
   ["rail", "pin", "cart", "wall", "start", "waiting", "goal"],
   ["straw", "stick", "ruler", "cup", "tube", "domino"],
@@ -5948,7 +5956,24 @@ canvas.onpointerdown = (e) => {
   if (tool === "mount") return placePin(e);
   if (tool) {
     const p = point(e);
-    if (p.x >= 0 && p.x <= 800 && p.y >= 0 && p.y <= 700) add(tool, p);
+    if (p.x >= 0 && p.x <= 800 && p.y >= 0 && p.y <= 700) {
+      const k = tool;
+      add(k, p);
+      if (drawable(k)) {
+        try {
+          canvas.setPointerCapture(e.pointerId);
+        } catch {}
+        drag = {
+          id: e.pointerId,
+          touch,
+          p,
+          f: "draw",
+          o: { ...parts[sel] },
+          clientX: e.clientX,
+          clientY: e.clientY,
+        };
+      }
+    }
     return;
   }
   if (engine) {
@@ -5999,16 +6024,35 @@ canvas.onpointermove = (e) => {
   if (
     !drag.changed &&
     Math.hypot(e.clientX - drag.clientX, e.clientY - drag.clientY) <
-      (drag.touch ? 8 : 4)
+      (drag.f === "draw" ? 12 : drag.touch ? 8 : 4)
   )
     return;
   if (!drag.changed) {
-    checkpoint();
+    if (drag.f !== "draw") checkpoint();
     drag.changed = true;
   }
   let { o, f } = drag,
     t = parts[sel],
     p = t && (t.k === "pin" || isBall(t)) ? midPoint(e) : point(e);
+  if (f === "draw") {
+    const a = drag.p;
+    let dx = p.x - a.x,
+      dy = p.y - a.y,
+      dist = Math.hypot(dx, dy);
+    if (dist < 1e-3) return;
+    const l = clamp(dist, 35, 660),
+      scale = l / dist,
+      bx = clamp(a.x + dx * scale, 0, 800),
+      by = clamp(a.y + dy * scale, 0, 700);
+    Object.assign(t, {
+      x: (a.x + bx) / 2,
+      y: (a.y + by) / 2,
+      l: Math.hypot(bx - a.x, by - a.y),
+      a: uprightAngle(bx - a.x, by - a.y),
+    });
+    draw();
+    return;
+  }
   if (drag.picked?.f && strip(o) && Math.abs(local(o, p).y) > 19) {
     if (t.n === 2) t.p = f === "u" ? t.v : t.u;
     t.n--;
