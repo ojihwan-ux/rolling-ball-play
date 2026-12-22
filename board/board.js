@@ -183,7 +183,7 @@ function unit(k, x, y, l = catalog[k][1], a = catalog[k][2]) {
     u: 12,
     v: 88,
     limit: k === "gate" ? 80 : 180,
-    r: k === "bumper" ? 16 : k === "bell" ? 13 : 5,
+    r: k === "bumper" ? 16 : k === "bell" ? 13 : 2.2,
   };
 }
 let parts = [],
@@ -383,10 +383,10 @@ function launch() {
   hits = 0;
   time = 0;
   function ball(p, waiting) {
-    const b = Bodies.polygon(p.x, p.y, 40, 10, {
+    const b = Bodies.polygon(p.x, p.y, 72, 10, {
       restitution: 0.05,
       friction: 0.12,
-      frictionStatic: 0.02,
+      frictionStatic: 0.01,
       frictionAir: 0.0006,
       density: 0.006,
     });
@@ -874,7 +874,7 @@ function snapPinToBall(pin, ball) {
     if (Math.abs(qp.x - qb.x) > 10 && Math.sign(qp.x - qb.x) !== side)
       side = Math.sign(qp.x - qb.x);
     if (rail.n === 1) {
-      const dy = -10,
+      const dy = -Math.min(10, distSum * 0.56),
         dx = Math.sqrt(Math.max(0, distSum * distSum - dy * dy));
       return pos(rail, qb.x + side * dx, qb.y + dy);
     }
@@ -889,7 +889,7 @@ function snapPinToBall(pin, ball) {
 function snap(t) {
   if (!t || !$("snap").checked) return;
   if (t.k === "pin") {
-    let bestBall = 24,
+    let bestBall = 18,
       nearBall;
     for (const o of parts) {
       if (!isBall(o)) continue;
@@ -947,7 +947,7 @@ function boardPoint(e) {
 // Match only direct hits on rails that still need pins (< 2), and skip when aiming at a ball so stopper pins snap cleanly.
 function railTarget(e, moving = false) {
   const mp = midPoint(e);
-  if (parts.some((o) => isBall(o) && Math.hypot(o.x - mp.x, o.y - mp.y) < 22))
+  if (parts.some((o) => isBall(o) && Math.hypot(o.x - mp.x, o.y - mp.y) < 12))
     return;
   const probe = moving ? mp : point(e),
     band = moving ? 4.5 : 5.5;
