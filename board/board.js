@@ -436,7 +436,8 @@ function launch() {
     Body.setAngle(b, o.a * rad);
     Body.setPosition(b, center);
     Object.assign(b, { offset, anchor, o });
-    if (k === "pin") b.collisionFilter.mask = 0xffffffff ^ 2;
+    if (k === "pin" || (strip(o) && o.n === 2 && k !== "wall"))
+      b.collisionFilter.mask = 0xffffffff ^ 2;
     Composite.add(engine.world, b);
     if (pivot(o)) {
       const d = vec(offset.x - axle(o), offset.y, b.angle);
