@@ -753,53 +753,30 @@ function panel() {
   const o = parts[sel],
     box = $("props");
   box.replaceChildren();
-  $("library").hidden = !!o;
   $("inspector").hidden = !o;
   if (!o) return;
 
-  const title = document.createElement("h3");
-  title.textContent = o ? catalog[o.k][0] : "설계 노트";
-  box.append(title);
-  const p = document.createElement("p");
-  p.textContent = o
-    ? catalog[o.k][4]
-    : "유닛을 선택하면 크기와 위치를 바꿀 수 있어요.";
-  box.append(p);
-  if (o && strip(o)) {
-    const info = document.createElement("p");
-    info.textContent = [
-      "핀 없음 · 자유 이동",
-      "핀 1개 · 회전",
-      "핀 2개 · 고정",
-    ][o.n];
-    box.append(info);
-    for (const name of ["핀 꽂기", "핀 빼기"]) {
-      const b = document.createElement("button");
-      b.textContent = name;
-      b.disabled = name === "핀 꽂기" ? o.n === 2 : !o.n;
-      b.onclick = () => {
-        edit();
-        if (name === "핀 꽂기") {
-          $("orbit").classList.remove("active");
-          tool = "mount";
-          draw();
-          return;
-        }
-        removePin(sel, "v");
-      };
-      box.append(b);
-    }
-    if (o.n) {
-      const hint = document.createElement("small");
-      hint.style.display = "block";
-      hint.textContent = "핀 머리를 누르면 빠지고 끌면 위치가 바뀌어요.";
-      box.append(hint);
-    }
-  }
-  if (o && ["rail", "cart"].includes(o.k)) {
-    const tab = document.createElement("p");
-    tab.textContent = "띠 끝에 턱 붙이기";
-    box.append(tab);
+  const head = document.createElement("div");
+  head.className = "sel-head";
+  const nameEl = document.createElement("span");
+  nameEl.textContent = catalog[o.k][0];
+  const closeBtn = document.createElement("button");
+  closeBtn.textContent = "×";
+  closeBtn.title = "선택 해제";
+  closeBtn.onclick = () => {
+    edit();
+    sel = -1;
+    refresh();
+  };
+  head.append(nameEl, closeBtn);
+  box.append(head);
+
+  if (["rail", "cart"].includes(o.k)) {
+    const row = document.createElement("div");
+    row.className = "sel-row";
+    const lbl = document.createElement("span");
+    lbl.textContent = "턱";
+    row.append(lbl);
     for (const [name, sign] of [
       ["왼쪽", -1],
       ["없음", 0],
@@ -814,111 +791,36 @@ function panel() {
         o.tab = sign * (Math.abs(o.tab) || 18);
         refresh();
       };
-      box.append(b);
+      row.append(b);
     }
+    box.append(row);
   }
-  if (o) {
-    function range(f, label, min, max, suffix = "", scale = 1) {
-      let el = document.createElement("label"),
-        val = document.createElement("output"),
-        s = document.createElement("input");
-      s.type = "range";
-      s.min = min;
-      s.max = max;
-      s.value = round(o[f]);
-      const update = () =>
-        (val.textContent =
-          (f === "tab" ? Math.abs(round(o[f])) : round(o[f])) / scale + suffix);
-      update();
-      s.onpointerdown = checkpoint;
-      s.onkeydown = checkpoint;
-      s.oninput = () => {
-        edit();
-        o[f] = +s.value;
-        update();
 
-        draw();
-      };
-      s.onchange = () => {
-        if (f === "u" || f === "v") panel();
-      };
-      el.append(label, val, s);
-      box.append(el);
-    }
-    if (strip(o) && o.tab) {
-      const side = Math.sign(o.tab);
-      range(
-        "tab",
-        "턱 높이",
-        side > 0 ? 3 : -40,
-        side > 0 ? 40 : -3,
-        " cm",
-        10,
-      );
-    }
-    if (o.l) {
-      range("l", "길이", o.k === "funnel" ? 70 : 35, 660, " cm", 10);
-      range("a", "회전각", -180, 180, "°");
-      if (pinned(o)) {
-        range("u", "고정핀 A", 2, o.v - 1, "%");
-        range("v", "고정핀 B", o.u + 1, 98, "%");
-      }
-      if (pivot(o) && !["elbow", "rotor"].includes(o.k))
-        range("p", "회전축", 2, 98, "%");
-      if (pivot(o) && o.k !== "rotor") range("limit", "회전 한도", 5, 180, "°");
-    } else if (!isBall(o)) range("r", "반지름", 3, 30, " cm", 10);
-    range("x", "가로 위치", 0, 800, " cm", 10);
-    range("y", "세로 위치", 0, 700, " cm", 10);
-    for (const name of ["복제", "반전", "삭제"]) {
-      const b = document.createElement("button");
-      b.textContent = name;
-      if (name === "삭제") b.id = "del";
-      b.onclick = () => {
-        checkpoint();
-        edit();
-        if (name === "삭제") {
-          parts.splice(sel, 1);
-          sel = -1;
-        } else if (name === "복제") {
-          parts.push({
-            ...o,
-            x: clamp(o.x + 15, 0, 800),
-            y: clamp(o.y + 32, 0, 700),
-          });
-          sel = parts.length - 1;
-        } else o.a = -o.a;
-        refresh();
-      };
-      box.append(b);
-    }
+  const actions = document.createElement("div");
+  actions.className = "sel-row";
+  for (const name of o.l ? ["반전", "복제", "삭제"] : ["복제", "삭제"]) {
+    const b = document.createElement("button");
+    b.textContent = name;
+    if (name === "삭제") b.id = "del";
+    b.onclick = () => {
+      checkpoint();
+      edit();
+      if (name === "삭제") {
+        parts.splice(sel, 1);
+        sel = -1;
+      } else if (name === "복제") {
+        parts.push({
+          ...o,
+          x: clamp(o.x + 15, 0, 800),
+          y: clamp(o.y + 32, 0, 700),
+        });
+        sel = parts.length - 1;
+      } else o.a = -o.a;
+      refresh();
+    };
+    actions.append(b);
   }
-  const details = document.createElement("details"),
-    summary = document.createElement("summary");
-  summary.textContent = "준비물 목록 · " + parts.length + "개";
-  details.style.marginTop = "14px";
-  details.append(summary);
-  for (let k in catalog) {
-    let group = parts.filter((o) => o.k === k);
-    if (group.length) {
-      const row = document.createElement("p");
-      row.textContent =
-        catalog[k][0] +
-        " × " +
-        group.length +
-        (group[0].l
-          ? " · " + group.map((o) => round(o.l) / 10).join(", ") + " cm"
-          : "");
-      details.append(row);
-    }
-  }
-  details.append(
-    "고정핀 " +
-      parts.filter(pinned).length * 2 +
-      "개 · 회전축 " +
-      parts.filter((o) => pivot(o)).length +
-      "개",
-  );
-  box.append(details);
+  box.append(actions);
 }
 function refresh() {
   panel();
@@ -1084,11 +986,6 @@ function show(i) {
     };
   });
 }
-$("back").onclick = () => {
-  edit();
-  sel = -1;
-  refresh();
-};
 $("erase").onclick = () => {
   const on = tool !== "erase";
   edit();
@@ -1101,7 +998,11 @@ $("more").onclick = (e) => {
   if (e.target.tagName === "BUTTON") $("more").open = false;
 };
 document.addEventListener("keydown", (e) => {
-  if (e.key === "Escape") $("back").click();
+  if (e.key === "Escape") {
+    edit();
+    sel = -1;
+    refresh();
+  }
   if (e.key === "Delete" && sel >= 0) $("del")?.click();
 });
 for (let k of categories.flat()) {

@@ -260,36 +260,51 @@
       color: #fff;
       font-weight: 600;
     }
-    #props label {
-      display: block;
-      margin: 12px 0;
+    #inspector {
+      margin-top: 12px;
+      padding: 10px;
+      background: #f8fafc;
+      border: 1px solid #e4eaf0;
+      border-radius: 12px;
+    }
+    #props {
+      display: flex;
+      flex-direction: column;
+      gap: 7px;
+    }
+    #props .sel-head {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
       font-size: 13px;
-      font-weight: 600;
+      font-weight: 700;
+      color: #1d354b;
     }
-    output {
-      float: right;
-      color: #057e72;
-    }
-    #props input {
-      display: block;
-      width: 100%;
-      accent-color: #008976;
-      margin: 9px 0;
-    }
-    #props button {
-      padding: 7px 10px;
-      font-size: 13px;
-      margin: 0 4px 5px 0;
-    }
-    #props details {
-      font-size: 12px;
-    }
-    #back {
-      margin-bottom: 18px;
-      color: #137969;
+    #props .sel-head button {
       border: none;
-      background: #eaf8f5;
-      width: 100%;
+      background: none;
+      padding: 2px 6px;
+      color: #647285;
+      font-size: 14px;
+    }
+    #props .sel-row {
+      display: flex;
+      align-items: center;
+      gap: 5px;
+    }
+    #props .sel-row span {
+      font-size: 12px;
+      font-weight: 600;
+      color: #637083;
+      margin-right: 2px;
+      white-space: nowrap;
+    }
+    #props .sel-row button {
+      flex: 1;
+      padding: 6px 4px;
+      font-size: 12px;
+      border-radius: 8px;
+      white-space: nowrap;
     }
     #tips {
       margin-top: 16px;
@@ -367,13 +382,9 @@
       nav {
         margin: 0 0 6px;
       }
-      #props label {
-        display: inline-block;
-        width: 46%;
-        margin: 5px 2%;
-      }
-      #back {
-        margin-bottom: 8px;
+      #inspector {
+        margin-top: 6px;
+        padding: 6px 8px;
       }
       #msg {
         font-size: 11px;
@@ -427,7 +438,6 @@
         <small>부품을 끌어 놓거나, 선택한 뒤 보드를 눌러 보세요.</small>
       </div>
       <div id="inspector" hidden>
-        <button id="back">‹ 부품함으로</button>
         <div id="props"></div>
       </div>
       <div id="tips">
@@ -489,5 +499,5 @@
   </main>
   <script src="matter.min.js"></script>
   <script src="view.js?v=rail4"></script>
-  <script src="board.js?v=phys1"></script>
+  <script src="board.js?v=phys2"></script>
 </html>
