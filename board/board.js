@@ -1,6 +1,7 @@
-﻿const $ = (id) => document.getElementById(id),
+const $ = (id) => document.getElementById(id),
   canvas = $("board"),
-  c = canvas.getContext("2d");
+  view = window.foamView?.(canvas),
+  c = view ? null : canvas.getContext("2d");
 const { Engine, Bodies, Body, Composite, Constraint, Events } = Matter;
 const rad = Math.PI / 180,
   clamp = (v, a, b) => Math.max(a, Math.min(b, v)),
@@ -57,11 +58,11 @@ const catalog = {
     "작은 돌기를 넘어가도록 기울기를 조절해요.",
   ],
   start: [
-    "출발",
+    "구슬 A",
     0,
     0,
     "M26 4v25m-8-8 8 8 8-8",
-    "이곳에서 구슬 한 개를 놓아요. 여러 개를 놓으면 동시에 출발해요.",
+    "지름 2 cm인 구슬입니다. 경사로 위에 올려놓고 굴려 보세요.",
   ],
   goal: [
     "도착통",
@@ -71,11 +72,11 @@ const catalog = {
     "구슬이 통 안에 들어오면 도착으로 기록해요.",
   ],
   rail: [
-    "직선 레일",
+    "우드락 띠",
     200,
     9,
     "M5 12l42 12",
-    "두 고정핀으로 받친 우드락 레일입니다.",
+    "핀을 꽂지 않으면 자유롭게 움직여요. 한 개는 회전축, 두 개는 고정입니다.",
   ],
   wall: [
     "가림벽",
@@ -112,19 +113,12 @@ const catalog = {
     "M26 7a11 11 0 1 0 0 22a11 11 0 1 0 0-22",
     "큰 고무 핀에 부딪히면 튕겨 나와요.",
   ],
-  lever: [
-    "시소 지레",
-    170,
+  waiting: [
+    "구슬 B",
     0,
-    "M5 14h42M26 16l-7 12h14z",
-    "하중이 걸리는 쪽이 내려가요. 축을 옮겨 양쪽 팔의 길이를 바꿔 보세요.",
-  ],
-  vertical: [
-    "세로 지레",
-    136,
-    90,
-    "M26 4v28M8 9h11m14 18h11",
-    "위쪽을 옆으로 밀면 아래쪽이 반대로 움직여요. 축보다 아래가 길면 중력으로 복귀해요.",
+    0,
+    "M26 7a11 11 0 1 0 0 22a11 11 0 1 0 0-22",
+    "파란 구슬도 중력을 받아요. 미리 굴러가지 않도록 작은 핀이나 경사를 이용해 보세요.",
   ],
   elbow: [
     "ㄱ자 지레",
@@ -147,13 +141,6 @@ const catalog = {
     "M26 3v30M11 18h30",
     "네 날개가 구슬과 부딪혀 자유롭게 돌아요.",
   ],
-  relay: [
-    "밀고 빠지기",
-    110,
-    0,
-    "M4 26h43M34 10a6 6 0 1 0 .1 0M5 13h12",
-    "수평 선반 끝의 대기 구슬을 뒤에서 밀어요. 들어온 구슬이 너무 빠르면 둘 다 떨어져요.",
-  ],
   funnel: [
     "깔때기",
     142,
@@ -169,8 +156,11 @@ const catalog = {
     "구슬이 닿으면 소리가 나요.",
   ],
 };
-const pivot = (k) =>
-  ["lever", "vertical", "gate", "rotor", "elbow"].includes(k);
+const strip = (o) => o.k === "rail",
+  free = (o) => strip(o) && !o.n,
+  isBall = (o) => ["start", "waiting"].includes(o.k);
+const pivot = (o) =>
+  strip(o) ? o.n === 1 : ["gate", "rotor", "elbow"].includes(o.k);
 function unit(k, x, y, l = catalog[k][1], a = catalog[k][2]) {
   return {
     k,
@@ -178,65 +168,17 @@ function unit(k, x, y, l = catalog[k][1], a = catalog[k][2]) {
     y,
     l,
     a,
-    p: k === "gate" ? 6 : k === "vertical" ? 38 : 50,
+    n: 0,
+    tab: 0,
+    p: k === "gate" ? 6 : 50,
     u: 12,
     v: 88,
-    limit: k === "gate" ? 80 : 36,
+    limit: k === "gate" ? 80 : 180,
     r: k === "bumper" ? 16 : k === "bell" ? 13 : 5,
   };
 }
-function example(name) {
-  if (name === "festival")
-    return [
-      unit("start", 160, 90),
-      unit("ruler", 234, 238 - 116 * Math.sin(9 * rad), 232, 9),
-      unit("relay", 405, 238),
-      unit("stick", 534, 389, 230, 13),
-      unit("straw", 785, 394, 350, 90),
-      unit("goal", 685, 605, 210),
-      unit("straw", 120, 430, 400, 90),
-      unit("straw", 340, 430, 400, 90),
-      unit("straw", 230, 630, 220),
-      unit("straw", 230, 430, 220),
-      unit("cup", 220, 550),
-    ];
-  if (name === "empty") return [];
-  if (name === "relay")
-    return [
-      unit("start", 140, 90),
-      unit("rail", 234, 238 - 116 * Math.sin(8 * rad), 232, 8),
-      unit("relay", 405, 238),
-      unit("rail", 534, 389, 230, 13),
-      unit("wall", 785, 394, 350),
-      unit("goal", 685, 605, 210),
-    ];
-  if (name === "lever")
-    return [
-      unit("start", 164, 70),
-      unit("rail", 235, 150, 234, 14),
-      unit("vertical", 375, 220, 150),
-      unit("lever", 341, 380, 232),
-      unit("funnel", 360, 534, 430),
-      unit("goal", 360, 657, 180),
-    ];
-  let arr = [];
-  for (let j = 0; j < 2; j++) {
-    let x = 200 + 400 * j;
-    arr.push(
-      unit("start", x - 125, 42),
-      unit("wall", x - 175, 307, 558),
-      unit("wall", x + 175, 307, 558),
-    );
-    for (let i = 0; i < 6; i++)
-      arr.push(
-        unit("rail", x + (i % 2 ? 25 : -25), 108 + i * 89, 292, i % 2 ? -8 : 8),
-      );
-    arr.push(unit("goal", x - 115, 651, 150));
-  }
-  return arr;
-}
-let parts = example("zig"),
-  sel = 3,
+let parts = [],
+  sel = -1,
   tool = "",
   drag,
   history = [],
@@ -247,7 +189,7 @@ let parts = example("zig"),
   hits = 0,
   time = 0,
   audio;
-const key = "foam-lab-v1";
+
 function valid(arr) {
   return (
     Array.isArray(arr) &&
@@ -259,28 +201,21 @@ function valid(arr) {
         ["x", "y", "l", "a", "r", "p", "u", "v", "limit"].every(
           (f) => Number.isFinite(o[f]) && Math.abs(o[f]) <= 1000,
         ) &&
+        (!strip(o) ||
+          ([0, 1, 2].includes(o.n) &&
+            Number.isFinite(o.tab) &&
+            Math.abs(o.tab) <= 40)) &&
         o.r > 0 &&
         o.l >= 0 &&
         (!catalog[o.k][1] || o.l >= 30),
     )
   );
 }
-try {
-  let data = JSON.parse(localStorage.getItem(key));
-  if (valid(data)) {
-    parts = data;
-    sel = parts.length - 1;
-  }
-} catch {}
 function checkpoint() {
   history.push(JSON.stringify(parts));
   if (history.length > 60) history.shift();
 }
-function persist() {
-  try {
-    localStorage.setItem(key, JSON.stringify(parts));
-  } catch {}
-}
+
 function vec(x, y, a) {
   return {
     x: x * Math.cos(a) - y * Math.sin(a),
@@ -295,7 +230,17 @@ const axle = (o) =>
   ["elbow", "rotor"].includes(o.k) ? 0 : o.l * (o.p / 100 - 0.5);
 function shapes(o) {
   const { k, l, r } = o;
-  if (k === "start") return [];
+  if (isBall(o)) return [];
+  if (strip(o) && o.tab)
+    return [
+      [0, 0, l, 10],
+      [
+        Math.sign(o.tab) * (l / 2 - 4),
+        -5 - Math.abs(o.tab) / 2,
+        8,
+        Math.abs(o.tab),
+      ],
+    ];
   if (!l) return [[0, 0, r]];
   if (k === "tube")
     return [
@@ -355,7 +300,7 @@ function launch() {
   time = 0;
   function ball(p, waiting) {
     const b = Bodies.polygon(p.x, p.y, 40, 10, {
-      restitution: waiting ? 0.92 : 0.2,
+      restitution: 0.2,
       friction: 0.12,
       frictionStatic: 0.02,
       frictionAir: 0.0006,
@@ -367,21 +312,16 @@ function launch() {
   }
   bodies = parts.map((o) => {
     const k = o.k,
-      dynamic = pivot(k) || k === "domino";
-    if (k === "start") {
-      ball(o, false);
+      dynamic = pivot(o) || free(o) || k === "domino";
+    if (isBall(o)) {
+      ball(o, k === "waiting");
       return;
     }
-    if (k === "relay") ball(pos(o, o.l / 2 - 8, -15), true);
     const opts = {
       isStatic: !dynamic,
-      friction: k === "slow" ? 0.95 : 0.22,
-      restitution: ["bounce", "bumper"].includes(k)
-        ? 0.92
-        : k === "relay"
-          ? 0.78
-          : 0.08,
-      density: 0.001,
+      friction: free(o) ? 0.11 : k === "slow" ? 0.95 : 0.22,
+      restitution: ["bounce", "bumper"].includes(k) ? 0.92 : 0.08,
+      density: strip(o) ? 0.00011 : 0.001,
       frictionAir: 0.025,
     };
     const pieces = shapes(o).map(([x, y, w, h, a = 0]) =>
@@ -398,7 +338,7 @@ function launch() {
     Body.setPosition(b, center);
     Object.assign(b, { offset, anchor, o });
     Composite.add(engine.world, b);
-    if (pivot(k))
+    if (pivot(o))
       Composite.add(
         engine.world,
         Constraint.create({
@@ -439,7 +379,7 @@ function tick() {
   Engine.update(engine, 1000 / 240);
   time += 1 / 240;
   for (const b of bodies) {
-    if (!b || b.isStatic || b.o.k === "domino") continue;
+    if (!b || b.isStatic || !pivot(b.o)) continue;
     const o = b.o;
     if (o.k !== "rotor") {
       const angle =
@@ -471,11 +411,12 @@ function tick() {
 
 // rendering
 const colors = {
+  waiting: "#218be3",
   rail: "#fff",
   wall: "#fff",
   start: "#ef6436",
   goal: "#079c86",
-  relay: "#7b66bd",
+
   straw: "#14b7ac",
   ruler: "#f4bc42",
   stick: "#dcaa6b",
@@ -507,21 +448,16 @@ function marble(x, y, fill, r = 10) {
   disk(x, y, r, g);
 }
 const pinned = (o) =>
-  [
-    "rail",
-    "wall",
-    "stick",
-    "ruler",
-    "slow",
-    "bounce",
-    "bumps",
-    "relay",
-  ].includes(o.k);
+  strip(o)
+    ? o.n === 2
+    : ["rail", "wall", "stick", "ruler", "slow", "bounce", "bumps"].includes(
+        o.k,
+      );
 function handles(o) {
   let a = [];
   if (pinned(o))
     for (let f of ["u", "v"]) a.push([f, (o[f] / 100 - 0.5) * o.l]);
-  if (pivot(o.k) && !["rotor", "elbow"].includes(o.k)) a.push(["p", axle(o)]);
+  if (pivot(o) && !["rotor", "elbow"].includes(o.k)) a.push(["p", axle(o)]);
   if (o.l && o.k !== "elbow") a.push(["left", -o.l / 2], ["right", o.l / 2]);
   return a;
 }
@@ -538,10 +474,10 @@ function paint(o, i) {
     c.translate(o.x, o.y);
     c.rotate(o.a * rad);
   }
-  if (k === "start") {
+  if (isBall(o)) {
     c.fillStyle = "#b54822";
     c.font = "bold 13px sans-serif";
-    c.fillText("출발", -12, -16);
+    c.fillText("구슬 A", -12, -16);
     if (!engine) marble(0, 0, color(k));
     else disk(0, 0, 9, "#f7805022");
   }
@@ -571,12 +507,12 @@ function paint(o, i) {
     for (let x = 0; x < l; x += 10)
       c.fillRect(x - l / 2, -5, 1, x % 50 ? 4 : 7);
   }
-  if (k === "relay" && !engine) marble(l / 2 - 8, -15, "#36a7ee");
+
   if (k === "straw") for (let x of [-l / 2, l / 2]) disk(x, 0, 7, "#ffb62f");
   if (pinned(o))
     for (let f of ["u", "v"])
       marble((o[f] / 100 - 0.5) * l, 0, "#ef5143", chosen ? 7 : 4);
-  if (pivot(k)) marble(axle(o), 0, "#ffbd38", 8);
+  if (pivot(o)) marble(axle(o), 0, "#ffbd38", 8);
   if (chosen) {
     c.lineWidth = 2;
     if (l && k !== "elbow")
@@ -586,16 +522,39 @@ function paint(o, i) {
   c.restore();
 }
 function draw() {
-  c.setTransform(2, 0, 0, 2, 0, 0);
-  c.clearRect(0, 0, 800, 700);
-  c.fillStyle = "#d7d6ce";
-  for (let x = 20; x < 800; x += 20)
-    for (let y = 20; y < 700; y += 20) c.fillRect(x - 1, y - 1, 2, 2);
-  parts.forEach(paint);
-  if (engine)
-    for (let b of balls)
-      if (!b.done)
-        marble(b.position.x, b.position.y, b.waiting ? "#36a7ee" : "#ff6727");
+  document.body.classList.toggle("sim", !!engine);
+  $("undo").disabled = !history.length;
+  $("erase").classList.toggle("active", tool === "erase");
+  if (!view)
+    for (const id of ["front", "angle", "orbit", "minus", "plus"])
+      $(id).hidden = true;
+
+  if (view)
+    view.draw({
+      parts,
+      bodies,
+      balls,
+      engine,
+      sel,
+      shapes,
+      pinned,
+      pivot,
+      axle,
+      color,
+      isBall,
+    });
+  else {
+    c.setTransform(2, 0, 0, 2, 0, 0);
+    c.clearRect(0, 0, 800, 700);
+    c.fillStyle = "#d7d6ce";
+    for (let x = 20; x < 800; x += 20)
+      for (let y = 20; y < 700; y += 20) c.fillRect(x - 1, y - 1, 2, 2);
+    parts.forEach(paint);
+    if (engine)
+      for (let b of balls)
+        if (!b.done)
+          marble(b.position.x, b.position.y, b.waiting ? "#36a7ee" : "#ff6727");
+  }
   $("msg").textContent = engine
     ? (running ? "실험 중" : "멈춤") +
       " · " +
@@ -604,8 +563,14 @@ function draw() {
       hits +
       "개"
     : tool
-      ? catalog[tool][0] + " 놓을 곳을 누르세요"
-      : parts.length + "개 유닛 · 편집 중";
+      ? tool === "erase"
+        ? "지울 부품을 누르세요"
+        : tool === "mount"
+          ? "선택한 띠 위에 핀을 꽂으세요"
+          : catalog[tool][0] + " 놓을 곳을 누르세요"
+      : (parts.length ? parts.length + "개 부품 · " : "") +
+        "80 × 70 cm · 눈금 2 cm" +
+        measure(parts[sel]);
 }
 function edit() {
   engine = null;
@@ -614,10 +579,25 @@ function edit() {
   tool = "";
   for (let b of $("tools").children) b.classList.remove("active");
 }
+function measure(o) {
+  if (!o || !strip(o)) return "";
+  for (const t of parts) {
+    if (t === o || !strip(t) || Math.abs(o.a - t.a) > 0.1) continue;
+    const q = local(o, t),
+      gap = Math.abs(q.x) - (o.l + t.l) / 2;
+    if (Math.abs(q.y) < 1 && gap >= 0 && gap < 140)
+      return " · 틈 " + (gap / 10).toFixed(1) + " cm";
+  }
+  return "";
+}
 function panel() {
   const o = parts[sel],
     box = $("props");
   box.replaceChildren();
+  $("library").hidden = !!o;
+  $("inspector").hidden = !o;
+  if (!o) return;
+
   const title = document.createElement("h3");
   title.textContent = o ? catalog[o.k][0] : "설계 노트";
   box.append(title);
@@ -626,6 +606,53 @@ function panel() {
     ? catalog[o.k][4]
     : "유닛을 선택하면 크기와 위치를 바꿀 수 있어요.";
   box.append(p);
+  if (o && strip(o)) {
+    const info = document.createElement("p");
+    info.textContent = [
+      "핀 없음 · 자유 이동",
+      "핀 1개 · 회전",
+      "핀 2개 · 고정",
+    ][o.n];
+    box.append(info);
+    for (const name of ["핀 꽂기", "핀 빼기"]) {
+      const b = document.createElement("button");
+      b.textContent = name;
+      b.disabled = name === "핀 꽂기" ? o.n === 2 : !o.n;
+      b.onclick = () => {
+        edit();
+        if (name === "핀 꽂기") {
+          $("orbit").classList.remove("active");
+          tool = "mount";
+          draw();
+          return;
+        }
+        checkpoint();
+        if (o.n === 2) o.p = o.u;
+        o.n--;
+        refresh();
+      };
+      box.append(b);
+    }
+    const tab = document.createElement("p");
+    tab.textContent = "띠 끝에 턱 붙이기";
+    box.append(tab);
+    for (const [name, sign] of [
+      ["왼쪽", -1],
+      ["없음", 0],
+      ["오른쪽", 1],
+    ]) {
+      const b = document.createElement("button");
+      b.textContent = name;
+      b.className = Math.sign(o.tab) === sign ? "active" : "";
+      b.onclick = () => {
+        edit();
+        checkpoint();
+        o.tab = sign * (Math.abs(o.tab) || 18);
+        refresh();
+      };
+      box.append(b);
+    }
+  }
   if (o) {
     function range(f, label, min, max, suffix = "", scale = 1) {
       let el = document.createElement("label"),
@@ -635,7 +662,9 @@ function panel() {
       s.min = min;
       s.max = max;
       s.value = round(o[f]);
-      const update = () => (val.textContent = round(o[f]) / scale + suffix);
+      const update = () =>
+        (val.textContent =
+          (f === "tab" ? Math.abs(round(o[f])) : round(o[f])) / scale + suffix);
       update();
       s.onpointerdown = checkpoint;
       s.onkeydown = checkpoint;
@@ -643,24 +672,37 @@ function panel() {
         edit();
         o[f] = +s.value;
         update();
-        persist();
+
         draw();
+      };
+      s.onchange = () => {
+        if (f === "u" || f === "v") panel();
       };
       el.append(label, val, s);
       box.append(el);
+    }
+    if (strip(o) && o.tab) {
+      const side = Math.sign(o.tab);
+      range(
+        "tab",
+        "턱 높이",
+        side > 0 ? 3 : -40,
+        side > 0 ? 40 : -3,
+        " cm",
+        10,
+      );
     }
     if (o.l) {
       range("l", "길이", o.k === "funnel" ? 70 : 35, 660, " cm", 10);
       range("a", "회전각", -180, 180, "°");
       if (pinned(o)) {
-        range("u", "고정핀 A", 2, 49, "%");
-        range("v", "고정핀 B", 51, 98, "%");
+        range("u", "고정핀 A", 2, o.v - 1, "%");
+        range("v", "고정핀 B", o.u + 1, 98, "%");
       }
-      if (pivot(o.k) && !["elbow", "rotor"].includes(o.k))
+      if (pivot(o) && !["elbow", "rotor"].includes(o.k))
         range("p", "회전축", 2, 98, "%");
-      if (pivot(o.k) && o.k !== "rotor")
-        range("limit", "회전 한도", 5, 180, "°");
-    } else if (o.k !== "start") range("r", "반지름", 3, 30, " cm", 10);
+      if (pivot(o) && o.k !== "rotor") range("limit", "회전 한도", 5, 180, "°");
+    } else if (!isBall(o)) range("r", "반지름", 3, 30, " cm", 10);
     range("x", "가로 위치", 0, 800, " cm", 10);
     range("y", "세로 위치", 0, 700, " cm", 10);
     for (const name of ["복제", "반전", "삭제"]) {
@@ -709,17 +751,17 @@ function panel() {
     "고정핀 " +
       parts.filter(pinned).length * 2 +
       "개 · 회전축 " +
-      parts.filter((o) => pivot(o.k)).length +
+      parts.filter((o) => pivot(o)).length +
       "개",
   );
   box.append(details);
 }
 function refresh() {
-  persist();
   panel();
   draw();
 }
 function point(e) {
+  if (view) return view.point(e);
   const r = canvas.getBoundingClientRect();
   return {
     x: round(((e.clientX - r.left) * 800) / r.width),
@@ -731,8 +773,8 @@ function local(o, p) {
 }
 function hit(o, p) {
   let q = local(o, p);
-  if (o.k === "start") return Math.hypot(q.x, q.y) < 18;
-  if (Math.hypot(q.x, q.y) < 12) return true;
+  if (isBall(o)) return Math.hypot(q.x, q.y) < 18;
+  if (Math.hypot(q.x, q.y) < 10) return true;
   return shapes(o).some(([x, y, w, h, a = 0]) => {
     let d = vec(q.x - x, q.y - y, -a);
     return h
@@ -740,54 +782,129 @@ function hit(o, p) {
       : Math.hypot(d.x, d.y) < w + 7;
   });
 }
+function snap(t) {
+  if (!$("snap").checked) return;
+  let best = 11,
+    target;
+  for (const o of parts) {
+    if (t === o || !strip(o)) continue;
+    const q = local(o, t);
+    if (isBall(t) && Math.abs(q.x) <= o.l / 2 && Math.abs(q.y + 15) < best) {
+      best = Math.abs(q.y + 15);
+      target = pos(o, q.x, -15);
+    }
+    if (strip(t) && Math.abs(o.a - t.a) < 6) {
+      const gap = Math.abs(q.x) - (o.l + t.l) / 2;
+      const dy = gap >= -1 ? 0 : -10;
+      if (Math.abs(q.y - dy) < best && gap < 140 && (!dy || free(t))) {
+        best = Math.abs(q.y - dy);
+        target = { ...pos(o, q.x, dy), a: o.a };
+      }
+    }
+  }
+  if (target) Object.assign(t, target);
+}
 function add(k, p) {
+  p.x = round(p.x);
+  p.y = round(p.y);
   checkpoint();
   edit();
   parts.push(unit(k, p.x, p.y));
   sel = parts.length - 1;
+  snap(parts[sel]);
   refresh();
 }
-for (let k of [
-  "start",
-  "goal",
-  "rail",
-  "wall",
-  "pin",
-  "bounce",
-  "lever",
-  "vertical",
-  "elbow",
-  "gate",
-  "relay",
-  "rotor",
-  "funnel",
-  "bell",
-  "slow",
-  "bumper",
-  "bumps",
-  "straw",
-  "stick",
-  "cup",
-  "tube",
-  "ruler",
-  "domino",
-]) {
+const categories = [
+  ["rail", "pin", "start", "waiting", "wall", "goal"],
+  ["straw", "stick", "ruler", "cup", "tube", "domino"],
+  [
+    "bumps",
+    "slow",
+    "bounce",
+    "bumper",
+    "elbow",
+    "rotor",
+    "bell",
+    "gate",
+    "funnel",
+  ],
+];
+function show(i) {
+  for (const b of $("tools").children)
+    b.hidden = !categories[i].includes(b.dataset.k);
+  document.querySelectorAll("nav button").forEach((b, j) => {
+    b.classList.toggle("active", i === j);
+    b.onclick = () => show(j);
+  });
+}
+$("back").onclick = () => {
+  edit();
+  sel = -1;
+  refresh();
+};
+$("erase").onclick = () => {
+  const on = tool !== "erase";
+  edit();
+  sel = -1;
+  if (on) tool = "erase";
+  $("orbit").classList.remove("active");
+  refresh();
+};
+$("more").onclick = (e) => {
+  if (e.target.tagName === "BUTTON") $("more").open = false;
+};
+document.addEventListener("keydown", (e) => {
+  if (e.key === "Escape") $("back").click();
+  if (e.key === "Delete" && sel >= 0) $("del")?.click();
+});
+for (let k of categories.flat()) {
   let b = document.createElement("button"),
     [name, , , path] = catalog[k];
+  b.dataset.k = k;
+  const art = {
+    rail: '<path d="M4 17l33-9 12 6-33 10z" fill="#fffdf5"/><path d="M16 24l33-10v6l-33 10z" fill="#e4d8c4"/><path d="M4 17l12 7v6L4 23z" fill="#c6b79c"/>',
+    pin: '<path d="M15 31L32 12" stroke="#8898ab" stroke-width="2"/><circle cx="32" cy="12" r="8" fill="url(#pin)"/>',
+    wall: '<path d="M19 6l9-4 6 4v23l-10 4-5-3z" fill="#c9bfac"/><path d="M24 10l10-4v23l-10 4z" fill="#f9efd9"/>',
+    goal: '<path d="M6 11l11-5 29 5-12 6z" fill="#0b7474"/><path d="M6 11l28 6v14L6 25z" fill="#29b49a"/><path d="M34 17l12-6v14l-12 6z" fill="#0b8a80"/>',
+  };
+  const tint = k === "pin" ? "#e52f25" : color(k);
   b.innerHTML =
-    '<svg viewBox="0 0 52 36"><path d="' +
-    path +
-    '" stroke="' +
-    (color(k) === "#fff" ? "#738797" : color(k)) +
-    '" stroke-width="5" stroke-linecap="round" fill="none"/></svg>' +
+    '<svg viewBox="0 0 52 36"><defs><radialGradient id="' +
+    k +
+    '" cx=".33" cy=".24" r=".78"><stop stop-color="white"/><stop offset=".38" stop-color="' +
+    tint +
+    '"/><stop offset=".85" stop-color="' +
+    tint +
+    '"/><stop offset="1" stop-color="#28364b"/></radialGradient></defs>' +
+    (art[k] ||
+      (["start", "waiting"].includes(k)
+        ? '<circle cx="26" cy="18" r="12" fill="url(#' + k + ')"/>'
+        : '<path d="' +
+          path +
+          '" stroke="' +
+          tint +
+          '" stroke-width="5" stroke-linecap="round" fill="none"/>')) +
+    "</svg>" +
     name;
-  b.style.touchAction = "pan-x";
+
   b.onpointerdown = (e) => {
+    $("orbit").classList.remove("active");
     b.setPointerCapture(e.pointerId);
   };
   b.onpointerup = (e) => {
-    const p = point(e);
-    if (p.x >= 0 && p.y >= 0 && p.x <= 800 && p.y <= 700) add(k, p);
+    const p = point(e),
+      rect = canvas.getBoundingClientRect();
+    if (
+      e.clientX >= rect.left &&
+      e.clientX <= rect.right &&
+      e.clientY >= rect.top &&
+      e.clientY <= rect.bottom &&
+      p.x >= 0 &&
+      p.y >= 0 &&
+      p.x <= 800 &&
+      p.y <= 700
+    )
+      add(k, p);
     else {
       edit();
       sel = -1;
@@ -807,7 +924,33 @@ for (let k of [
   };
   $("tools").append(b);
 }
+show(0);
 canvas.onpointerdown = (e) => {
+  if (tool === "erase") {
+    const i = parts.findLastIndex((o) => hit(o, point(e)));
+    if (i >= 0) {
+      checkpoint();
+      parts.splice(i, 1);
+      refresh();
+    }
+    return;
+  }
+
+  if (tool === "mount") {
+    const o = parts[sel],
+      q = local(o, point(e));
+    if (Math.abs(q.y) > 14 || Math.abs(q.x) > o.l / 2) return;
+    const pin = clamp(round((q.x / o.l + 0.5) * 100), 2, 98);
+    if (o.n === 1 && Math.abs(pin - o.p) < 3) return;
+    checkpoint();
+    if (o.n === 0) o.p = pin;
+    else [o.u, o.v] = [o.p, pin].sort((a, b) => a - b);
+    o.n++;
+    edit();
+    refresh();
+    view?.insert(o, pin);
+    return;
+  }
   if (tool) return add(tool, point(e));
   if (engine) return;
   let p = point(e),
@@ -819,7 +962,10 @@ canvas.onpointerdown = (e) => {
       .sort((a, b) => Math.abs(q.x - a[1]) - Math.abs(q.x - b[1]))
       .find(([, x]) => Math.hypot(q.x - x, q.y) < 13)?.[0];
   }
-  if (!f) sel = parts.findLastIndex((t) => hit(t, p));
+  if (!f)
+    sel = parts.findLastIndex((t) =>
+      hit(t, view && isBall(t) ? view.point(e, 15) : p),
+    );
   o = parts[sel];
   if (o) {
     canvas.setPointerCapture(e.pointerId);
@@ -863,23 +1009,26 @@ canvas.onpointermove = (e) => {
   } else
     t[f] = clamp(
       round(50 + (local(o, p).x / o.l) * 100),
-      f === "v" ? 51 : 2,
-      f === "u" ? 49 : 98,
+      f === "v" ? o.u + 1 : 2,
+      f === "u" ? o.v - 1 : 98,
     );
   draw();
 };
 canvas.onlostpointercapture = () => {
+  if (drag?.changed && !drag.f) snap(parts[sel]);
   drag = null;
   refresh();
 };
 $("run").onclick = () => {
   if (engine && (balls.every((b) => b.done) || time > 60)) edit();
   if (!engine) {
-    if (!parts.some((o) => o.k === "start")) {
-      $("msg").textContent = "출발 유닛을 먼저 놓으세요";
+    if (!parts.some((o) => isBall(o))) {
+      $("msg").textContent = "구슬을 먼저 놓으세요";
       return;
     }
     edit();
+    sel = -1;
+    panel();
     if (window.AudioContext) audio ??= new AudioContext();
     launch();
   }
@@ -906,10 +1055,7 @@ function loadParts(arr) {
   sel = -1;
   refresh();
 }
-$("preset").onchange = (e) => {
-  if (e.target.value) loadParts(example(e.target.value));
-  e.target.value = "";
-};
+$("clear").onclick = () => loadParts([]);
 $("save").onclick = () => {
   const a = document.createElement("a");
   a.href = URL.createObjectURL(
