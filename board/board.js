@@ -93,11 +93,11 @@ const catalog = {
     "구슬이 옆으로 튀거나 레일 끝을 넘는 것을 막아요.",
   ],
   pin: [
-    "압정",
+    "자유 핀",
     0,
     0,
     "M26 16v13M20 11a6 6 0 1 0 12 0a6 6 0 1 0-12 0",
-    "구슬이 부딪히면 방향이 바뀌어요.",
+    "보드 어디에나 꽂을 수 있어요. 핀 머리를 끌면 이동하고 누르면 빠져요.",
   ],
   bounce: [
     "고무줄",
@@ -463,6 +463,14 @@ function pinAt(e) {
   let best = 10,
     found;
   parts.forEach((o, i) => {
+    if (o.k === "pin") {
+      const d = Math.hypot(o.x - q.x, o.y - q.y);
+      if (d < best) {
+        best = d;
+        found = { i, f: null };
+      }
+      return;
+    }
     if (!strip(o) || !o.n) return;
     const p = local(o, q);
     for (const f of o.n === 2 ? ["u", "v"] : ["p"]) {
@@ -477,6 +485,13 @@ function pinAt(e) {
 }
 function removePin(i, f) {
   const o = parts[i];
+  if (o?.k === "pin") {
+    checkpoint();
+    parts.splice(i, 1);
+    sel = -1;
+    refresh();
+    return;
+  }
   if (!o?.n) return;
   checkpoint();
   if (o.n === 2) o.p = f === "u" ? o.v : o.u;
@@ -597,8 +612,10 @@ function draw() {
       ? tool === "erase"
         ? "지울 부품을 누르세요"
         : tool === "mount"
-          ? "선택한 띠 위에 핀을 꽂으세요"
-          : catalog[tool][0] + " 놓을 곳을 누르세요"
+          ? "띠 위는 고정핀 · 빈 곳은 자유 핀"
+          : tool === "pin"
+            ? "연속 꽂기 · 자유 핀을 다시 누르면 종료"
+            : catalog[tool][0] + " 놓을 곳을 누르세요"
       : (parts.length ? parts.length + "개 부품 · " : "") +
         "80 × 70 cm · 눈금 2 cm" +
         measure(parts[sel]);
@@ -840,6 +857,22 @@ function snap(t) {
   }
   if (target) Object.assign(t, target);
 }
+function boardPoint(e) {
+  return view ? view.point(e, 0) : point(e);
+}
+function placePin(e, repeat = false) {
+  const p = boardPoint(e);
+  if (p.x < 0 || p.y < 0 || p.x > 800 || p.y > 700) return;
+  checkpoint();
+  const pin = unit("pin", p.x, p.y);
+  parts.push(pin);
+  if (!repeat) {
+    edit();
+    sel = parts.length - 1;
+  }
+  refresh();
+  view?.insert(pin, 50);
+}
 function add(k, p) {
   p.x = round(p.x);
   p.y = round(p.y);
@@ -870,7 +903,11 @@ function show(i) {
     b.hidden = !categories[i].includes(b.dataset.k);
   document.querySelectorAll("nav button").forEach((b, j) => {
     b.classList.toggle("active", i === j);
-    b.onclick = () => show(j);
+    b.onclick = () => {
+      edit();
+      show(j);
+      draw();
+    };
   });
 }
 $("back").onclick = () => {
@@ -929,7 +966,7 @@ for (let k of categories.flat()) {
     b.setPointerCapture(e.pointerId);
   };
   b.onpointerup = (e) => {
-    const p = point(e),
+    const p = k === "pin" ? boardPoint(e) : point(e),
       rect = canvas.getBoundingClientRect();
     if (
       e.clientX >= rect.left &&
@@ -941,8 +978,13 @@ for (let k of categories.flat()) {
       p.x <= 800 &&
       p.y <= 700
     )
-      add(k, p);
+      k === "pin" ? placePin(e) : add(k, p);
     else {
+      if (k === "pin" && tool === "pin") {
+        edit();
+        refresh();
+        return;
+      }
       edit();
       sel = -1;
       tool = k;
@@ -976,10 +1018,11 @@ canvas.onpointerdown = (e) => {
     return;
   }
 
+  if (tool === "pin") return placePin(e, true);
   if (tool === "mount") {
     const o = parts[sel],
       q = local(o, point(e));
-    if (Math.abs(q.y) > 14 || Math.abs(q.x) > o.l / 2) return;
+    if (Math.abs(q.y) > 6 || Math.abs(q.x) > o.l / 2) return placePin(e);
     const pin = clamp(round((q.x / o.l + 0.5) * 100), 2, 98);
     if (o.n === 1 && Math.abs(pin - o.p) < 3) return;
     checkpoint();
@@ -1010,7 +1053,7 @@ canvas.onpointerdown = (e) => {
       .sort((a, b) => Math.abs(q.x - a[1]) - Math.abs(q.x - b[1]))
       .find(([, x]) => Math.hypot(q.x - x, q.y) < 13)?.[0];
   }
-  if (!f)
+  if (!f && !picked)
     sel = parts.findLastIndex((t) =>
       hit(t, view && isBall(t) ? view.point(e, 15) : p),
     );
@@ -1043,6 +1086,18 @@ canvas.onpointermove = (e) => {
   let { o, f } = drag,
     t = parts[sel],
     p = point(e);
+  if (drag.picked?.f && strip(o) && Math.abs(local(o, p).y) > 19) {
+    if (t.n === 2) t.p = f === "u" ? t.v : t.u;
+    t.n--;
+    const dest = view ? view.point(e, 38) : p;
+    const pin = unit("pin", clamp(dest.x, 0, 800), clamp(dest.y, 0, 700));
+    parts.push(pin);
+    sel = parts.length - 1;
+    drag = { ...drag, o: { ...pin }, p, f: null, picked: null };
+    panel();
+    draw();
+    return;
+  }
   if (!f) {
     t.x = clamp(o.x + p.x - drag.p.x, 0, 800);
     t.y = clamp(o.y + p.y - drag.p.y, 0, 700);
