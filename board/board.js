@@ -189,6 +189,8 @@ function unit(k, x, y, l = catalog[k][1], a = catalog[k][2]) {
 let parts = [],
   sel = -1,
   multi = new Set(),
+  boardW = 1000,
+  boardH = 800,
   tool = "",
   drag,
   marquee,
@@ -210,7 +212,7 @@ function valid(arr) {
         o &&
         Object.hasOwn(catalog, o.k) &&
         ["x", "y", "l", "a", "r", "p", "u", "v", "limit"].every(
-          (f) => Number.isFinite(o[f]) && Math.abs(o[f]) <= 1000,
+          (f) => Number.isFinite(o[f]) && Math.abs(o[f]) <= 2000,
         ) &&
         (!strip(o) ||
           ([0, 1, 2].includes(o.n) &&
@@ -527,7 +529,7 @@ function tick() {
           break;
         }
       }
-    if (x < -12 || x > 812 || y > 712) b.done = true;
+    if (x < -12 || x > boardW + 12 || y > boardH + 12) b.done = true;
     if (b.done) Composite.remove(engine.world, b);
   }
 }
@@ -710,10 +712,10 @@ function draw() {
     });
   else {
     c.setTransform(2, 0, 0, 2, 0, 0);
-    c.clearRect(0, 0, 800, 700);
+    c.clearRect(0, 0, boardW, boardH);
     c.fillStyle = "#d7d6ce";
-    for (let x = 20; x < 800; x += 20)
-      for (let y = 20; y < 700; y += 20) c.fillRect(x - 1, y - 1, 2, 2);
+    for (let x = 20; x < boardW; x += 20)
+      for (let y = 20; y < boardH; y += 20) c.fillRect(x - 1, y - 1, 2, 2);
     parts.forEach(paint);
     if (engine)
       for (let b of balls)
@@ -736,7 +738,10 @@ function draw() {
             ? "레일 위는 고정핀 · 빈 곳은 자유 핀"
             : catalog[tool][0] + " 놓을 곳을 누르세요"
       : (parts.length ? parts.length + "개 부품 · " : "") +
-        "80 × 70 cm · 눈금 2 cm" +
+        boardW / 10 +
+        " × " +
+        boardH / 10 +
+        " cm · 눈금 2 cm" +
         measure(parts[sel]);
 }
 function edit() {
@@ -798,8 +803,8 @@ function panel() {
           for (const i of idxs) {
             const copy = {
               ...parts[i],
-              x: clamp(parts[i].x + 20, 0, 800),
-              y: clamp(parts[i].y + 20, 0, 700),
+              x: clamp(parts[i].x + 20, 0, boardW),
+              y: clamp(parts[i].y + 20, 0, boardH),
             };
             parts.push(copy);
             added.push(parts.length - 1);
@@ -873,8 +878,8 @@ function panel() {
       } else if (name === "복제") {
         parts.push({
           ...o,
-          x: clamp(o.x + 15, 0, 800),
-          y: clamp(o.y + 32, 0, 700),
+          x: clamp(o.x + 15, 0, boardW),
+          y: clamp(o.y + 32, 0, boardH),
         });
         sel = parts.length - 1;
       } else o.a = -o.a;
@@ -892,8 +897,8 @@ function point(e) {
   if (view) return view.point(e);
   const r = canvas.getBoundingClientRect();
   return {
-    x: round(((e.clientX - r.left) * 800) / r.width),
-    y: round(((e.clientY - r.top) * 700) / r.height),
+    x: round(((e.clientX - r.left) * boardW) / r.width),
+    y: round(((e.clientY - r.top) * boardH) / r.height),
   };
 }
 function local(o, p) {
@@ -959,8 +964,8 @@ function snap(t) {
     }
     if (nearBall) {
       const dest = snapPinToBall(t, nearBall);
-      t.x = clamp(dest.x, 0, 800);
-      t.y = clamp(dest.y, 0, 700);
+      t.x = clamp(dest.x, 0, boardW);
+      t.y = clamp(dest.y, 0, boardH);
       return;
     }
   }
@@ -1049,7 +1054,7 @@ function placePin(e, repeat = false, moving = false) {
   }
   if (moving) return;
   const p = midPoint(e);
-  if (p.x < 0 || p.y < 0 || p.x > 800 || p.y > 700) return;
+  if (p.x < 0 || p.y < 0 || p.x > boardW || p.y > boardH) return;
   checkpoint();
   const pin = unit("pin", p.x, p.y);
   parts.push(pin);
@@ -1080,32 +1085,28 @@ function uprightAngle(dx, dy) {
   else if (a <= -90) a += 180;
   return a <= -89.99 ? 90 : a;
 }
-const categories = [
-  ["rail", "pin", "cart", "wall", "start", "waiting", "goal"],
-  ["straw", "stick", "ruler", "cup", "tube", "domino"],
-  [
-    "bumps",
-    "slow",
-    "bounce",
-    "bumper",
-    "elbow",
-    "rotor",
-    "bell",
-    "gate",
-    "funnel",
-  ],
-];
-function show(i) {
-  for (const b of $("tools").children)
-    b.hidden = !categories[i].includes(b.dataset.k);
-  document.querySelectorAll("nav button").forEach((b, j) => {
-    b.classList.toggle("active", i === j);
-    b.onclick = () => {
-      edit();
-      show(j);
-      draw();
-    };
-  });
+const basicTools = ["rail", "pin", "cart", "wall", "start", "waiting", "goal"];
+function setBoardSize(w, h) {
+  edit();
+  boardW = w;
+  boardH = h;
+  for (const o of parts) {
+    o.x = clamp(o.x, 0, boardW);
+    o.y = clamp(o.y, 0, boardH);
+  }
+  if (!view) {
+    canvas.width = boardW * 2;
+    canvas.height = boardH * 2;
+  } else view.setSize?.(boardW, boardH);
+  const selEl = $("boardSize");
+  if (selEl) selEl.value = w + "x" + h;
+  draw();
+}
+if ($("boardSize")) {
+  $("boardSize").onchange = (e) => {
+    const [w, h] = e.target.value.split("x").map(Number);
+    if (w && h) setBoardSize(w, h);
+  };
 }
 $("erase").onclick = () => {
   const on = tool !== "erase";
@@ -1127,7 +1128,7 @@ document.addEventListener("keydown", (e) => {
   }
   if (e.key === "Delete" && (sel >= 0 || multi.size > 1)) $("del")?.click();
 });
-for (let k of categories.flat()) {
+for (let k of basicTools) {
   let b = document.createElement("button"),
     [name, , , path] = catalog[k];
   b.dataset.k = k;
@@ -1171,7 +1172,7 @@ for (let k of categories.flat()) {
       e.clientX <= rect.right &&
       e.clientY >= rect.top &&
       e.clientY <= rect.bottom &&
-      (k === "pin" || (p.x >= 0 && p.y >= 0 && p.x <= 800 && p.y <= 700))
+      (k === "pin" || (p.x >= 0 && p.y >= 0 && p.x <= boardW && p.y <= boardH))
     )
       k === "pin" ? placePin(e) : add(k, p);
     else {
@@ -1198,12 +1199,14 @@ for (let k of categories.flat()) {
   };
   $("tools").append(b);
 }
-show(0);
 function partScreenPoints(o) {
   const toScreen = (x, y) => {
     if (view?.screen) return view.screen(x, y, 15);
     const r = canvas.getBoundingClientRect();
-    return { x: r.left + (x / 800) * r.width, y: r.top + (y / 700) * r.height };
+    return {
+      x: r.left + (x / boardW) * r.width,
+      y: r.top + (y / boardH) * r.height,
+    };
   };
   if (!o.l) return [toScreen(o.x, o.y)];
   const pts = [];
@@ -1274,7 +1277,7 @@ canvas.onpointerdown = (e) => {
   }
   if (tool) {
     const p = point(e);
-    if (p.x >= 0 && p.x <= 800 && p.y >= 0 && p.y <= 700) {
+    if (p.x >= 0 && p.x <= boardW && p.y >= 0 && p.y <= boardH) {
       const k = tool;
       add(k, p);
       if (drawable(k)) {
@@ -1417,9 +1420,9 @@ canvas.onpointermove = (e) => {
       maxDy = Infinity;
     for (const item of drag.group) {
       minDx = Math.max(minDx, -item.x);
-      maxDx = Math.min(maxDx, 800 - item.x);
+      maxDx = Math.min(maxDx, boardW - item.x);
       minDy = Math.max(minDy, -item.y);
-      maxDy = Math.min(maxDy, 700 - item.y);
+      maxDy = Math.min(maxDy, boardH - item.y);
     }
     const dx = clamp(p.x - drag.p.x, minDx, maxDx),
       dy = clamp(p.y - drag.p.y, minDy, maxDy);
@@ -1439,10 +1442,10 @@ canvas.onpointermove = (e) => {
       dy = p.y - a.y,
       dist = Math.hypot(dx, dy);
     if (dist < 1e-3) return;
-    const l = clamp(dist, 35, 660),
+    const l = clamp(dist, 35, Math.max(660, boardW)),
       scale = l / dist,
-      bx = clamp(a.x + dx * scale, 0, 800),
-      by = clamp(a.y + dy * scale, 0, 700);
+      bx = clamp(a.x + dx * scale, 0, boardW),
+      by = clamp(a.y + dy * scale, 0, boardH);
     Object.assign(t, {
       x: (a.x + bx) / 2,
       y: (a.y + by) / 2,
@@ -1456,7 +1459,11 @@ canvas.onpointermove = (e) => {
     if (t.n === 2) t.p = f === "u" ? t.v : t.u;
     t.n--;
     const dest = midPoint(e);
-    const pin = unit("pin", clamp(dest.x, 0, 800), clamp(dest.y, 0, 700));
+    const pin = unit(
+      "pin",
+      clamp(dest.x, 0, boardW),
+      clamp(dest.y, 0, boardH),
+    );
     parts.push(pin);
     sel = parts.length - 1;
     drag = { ...drag, o: { ...pin }, p: dest, f: null, picked: null };
@@ -1465,8 +1472,8 @@ canvas.onpointermove = (e) => {
     return;
   }
   if (!f) {
-    t.x = clamp(o.x + p.x - drag.p.x, 0, 800);
-    t.y = clamp(o.y + p.y - drag.p.y, 0, 700);
+    t.x = clamp(o.x + p.x - drag.p.x, 0, boardW);
+    t.y = clamp(o.y + p.y - drag.p.y, 0, boardH);
   } else if (f === "left" || f === "right") {
     const s = f === "left" ? -1 : 1,
       a = pos(o, (-s * o.l) / 2);
@@ -1480,7 +1487,7 @@ canvas.onpointermove = (e) => {
     let dx = p.x - a.x,
       dy = p.y - a.y,
       l = Math.hypot(dx, dy);
-    if (l < (o.k === "funnel" ? 70 : 35) || l > 660) return;
+    if (l < (o.k === "funnel" ? 70 : 35) || l > Math.max(660, boardW)) return;
     Object.assign(t, {
       x: (a.x + p.x) / 2,
       y: (a.y + p.y) / 2,
@@ -1548,6 +1555,24 @@ function loadParts(arr) {
   checkpoint();
   edit();
   parts = arr;
+  let needW = boardW,
+    needH = boardH;
+  for (const o of parts) {
+    if (o.x > needW) needW = o.x;
+    if (o.y > needH) needH = o.y;
+  }
+  if (needW > boardW || needH > boardH) {
+    const presets = [
+      [800, 700],
+      [1000, 800],
+      [1200, 900],
+      [1600, 1100],
+    ];
+    const fit = presets.find(([w, h]) => w >= needW && h >= needH) || [
+      1600, 1100,
+    ];
+    setBoardSize(fit[0], fit[1]);
+  }
   clearSel();
   refresh();
 }

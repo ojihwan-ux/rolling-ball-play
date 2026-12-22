@@ -486,10 +486,6 @@
     <aside>
       <div id="library">
         <h3>부품함</h3>
-        <nav>
-          <button class="active">기본</button><button>문구</button
-          ><button>장치</button>
-        </nav>
         <div id="tools"></div>
         <small>부품을 선택한 뒤 보드를 누르거나, 띠는 시작점에서 끝점으로 끌어 놓아요.</small>
       </div>
@@ -547,7 +543,12 @@
       <footer>
         <span id="msg"></span>
         <div class="row">
-          <select id="speed" aria-label="속도">
+          <select id="boardSize" aria-label="판 크기">
+            <option value="800x700">80×70 cm</option>
+            <option value="1000x800" selected>100×80 cm</option>
+            <option value="1200x900">120×90 cm</option>
+            <option value="1600x1100">160×110 cm</option></select
+          ><select id="speed" aria-label="속도">
             <option value="1">1배속</option>
             <option value=".5">0.5배속</option>
             <option value=".25">0.25배속</option></select
@@ -557,6 +558,6 @@
     </section>
   </main>
   <script src="matter.min.js"></script>
-  <script src="view.js?v=box1"></script>
-  <script src="board.js?v=box1"></script>
+  <script src="view.js?v=size1"></script>
+  <script src="board.js?v=size1"></script>
 </html>
