@@ -257,6 +257,92 @@
       width: 16px;
       height: 16px;
     }
+    #watch {
+      position: relative;
+    }
+    #timer {
+      display: inline-flex;
+      align-items: center;
+      gap: 5px;
+      padding: 6px 12px;
+      border-radius: 999px;
+      background: #132230cc;
+      border: 1px solid #ffffff30;
+      color: #f4fbff;
+      font-size: 13px;
+      font-weight: 700;
+      font-variant-numeric: tabular-nums;
+      white-space: nowrap;
+    }
+    #timer:hover {
+      background: #1c3246;
+    }
+    #timer.run {
+      border-color: #ff9c66;
+      color: #fff2e8;
+    }
+    #timer.done {
+      background: #0d8f77;
+      border-color: #5eead4;
+      color: #ffffff;
+    }
+    .watch-menu {
+      position: absolute;
+      right: 0;
+      top: 42px;
+      z-index: 10;
+      width: 240px;
+      padding: 12px;
+      background: white;
+      color: #243448;
+      border-radius: 14px;
+      box-shadow: 0 10px 32px #0c1b2944;
+    }
+    .watch-head {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      margin-bottom: 8px;
+      font-size: 13px;
+    }
+    .watch-head button {
+      background: #f1f5f9;
+      border: 1px solid #dde3ea;
+      color: #64748b;
+      padding: 4px 8px;
+      font-size: 11px;
+      border-radius: 7px;
+      min-height: 0;
+    }
+    #watchLog {
+      max-height: 220px;
+      overflow: auto;
+      display: flex;
+      flex-direction: column;
+      gap: 6px;
+      font-size: 12px;
+      font-variant-numeric: tabular-nums;
+    }
+    .watch-item {
+      padding: 7px 9px;
+      border-radius: 9px;
+      background: #f8fafc;
+      border: 1px solid #e6ebf0;
+    }
+    .watch-item.all {
+      background: #ecfdf8;
+      border-color: #7ee2cc;
+    }
+    .watch-item b {
+      color: #0b6e5e;
+      font-size: 13px;
+    }
+    .watch-item small {
+      display: block;
+      margin-top: 2px;
+      font-size: 11px;
+      color: #64748b;
+    }
     canvas {
       display: block;
       min-height: 0;
@@ -577,14 +663,28 @@
             화면 이동
           </button>
         </div>
-        <label
-          ><input
-            type="checkbox"
-            id="snap"
-            checked
-            aria-label="자동 맞춤"
-          />자동 맞춤</label
-        >
+        <div class="row">
+          <details id="watch">
+            <summary id="timer" title="측정 기록 보기">⏱ 0.00초</summary>
+            <div class="watch-menu">
+              <div class="watch-head">
+                <strong>스톱워치 기록</strong>
+                <button id="clearLog" type="button">초기화</button>
+              </div>
+              <div id="watchLog">
+                <small>모든 구슬이 도착통에 모이면 걸린 시간이 자동으로 기록돼요.</small>
+              </div>
+            </div>
+          </details>
+          <label
+            ><input
+              type="checkbox"
+              id="snap"
+              checked
+              aria-label="자동 맞춤"
+            />자동 맞춤</label
+          >
+        </div>
       </div>
       <canvas id="board" width="1600" height="1400"></canvas>
       <div id="marquee" hidden></div>
@@ -5051,6 +5151,9 @@ let parts = [],
   bodies = [],
   hits = 0,
   time = 0,
+  splits = [],
+  records = [],
+  runRecorded = false,
   audio;
 
 function valid(arr) {
@@ -5236,6 +5339,8 @@ function launch() {
   balls = [];
   hits = 0;
   time = 0;
+  splits = [];
+  runRecorded = false;
   function ball(p, waiting) {
     const b = Bodies.polygon(p.x, p.y, 72, 10, {
       restitution: 0.05,
@@ -5376,12 +5481,98 @@ function tick() {
         if (Math.abs(p.x) < o.l / 2 - 7 && p.y > -15 && p.y < 10) {
           hits++;
           b.done = true;
+          splits.push((b.waiting ? "B" : "A") + " " + time.toFixed(2) + "초");
           break;
         }
       }
     if (x < -12 || x > boardW + 12 || y > boardH + 12) b.done = true;
     if (b.done) Composite.remove(engine.world, b);
   }
+  if (!runRecorded && balls.length && balls.every((b) => b.done)) {
+    finishRun();
+  }
+}
+function finishRun() {
+  if (runRecorded) return;
+  runRecorded = true;
+  const total = balls.length,
+    allIn = total > 0 && hits === total;
+  records.unshift({
+    no: records.length + 1,
+    time,
+    hits,
+    total,
+    allIn,
+    splits: [...splits],
+  });
+  if (records.length > 20) records.pop();
+  renderRecords();
+  if (allIn && audio) {
+    for (const [f, dt] of [
+      [587.3, 0],
+      [880, 0.11],
+    ]) {
+      const s = audio.createOscillator(),
+        g = audio.createGain();
+      s.frequency.value = f;
+      g.gain.setValueAtTime(0.08, audio.currentTime + dt);
+      g.gain.exponentialRampToValueAtTime(0.001, audio.currentTime + dt + 0.35);
+      s.connect(g).connect(audio.destination);
+      s.start(audio.currentTime + dt);
+      s.stop(audio.currentTime + dt + 0.38);
+    }
+  }
+}
+function renderRecords() {
+  const el = $("watchLog");
+  if (!el?.replaceChildren) return;
+  el.replaceChildren();
+  if (!records.length) {
+    const s = document.createElement("small");
+    s.textContent = "모든 구슬이 도착통에 모이면 걸린 시간이 자동으로 기록돼요.";
+    el.append(s);
+    return;
+  }
+  for (const r of records) {
+    const row = document.createElement("div");
+    row.className = "watch-item" + (r.allIn ? " all" : "");
+    const title = document.createElement("b");
+    title.textContent =
+      "#" +
+      r.no +
+      " · " +
+      r.time.toFixed(2) +
+      "초" +
+      (r.allIn ? " (전원 도착)" : " (" + r.hits + "/" + r.total + " 도착)");
+    row.append(title);
+    if (r.splits.length) {
+      const sp = document.createElement("small");
+      sp.textContent = r.splits.join(" · ");
+      row.append(sp);
+    }
+    el.append(row);
+  }
+}
+function updateTimer() {
+  const t = $("timer");
+  if (!t) return;
+  const total = engine ? balls.length : parts.filter(isBall).length,
+    allIn = !!engine && total > 0 && hits === total;
+  t.className = allIn ? "done" : running ? "run" : "";
+  if (!engine) {
+    t.textContent = "⏱ 0.00초";
+    return;
+  }
+  const hasGoal = parts.some((o) => o.k === "goal");
+  t.textContent =
+    "⏱ " +
+    time.toFixed(2) +
+    "초" +
+    (allIn
+      ? " · 전원 도착!"
+      : hasGoal && total
+        ? " · " + hits + "/" + total
+        : "");
 }
 
 // rendering
@@ -5575,10 +5766,11 @@ function draw() {
   $("msg").textContent = engine
     ? (running ? "실험 중" : "멈춤") +
       " · " +
-      time.toFixed(1) +
+      time.toFixed(2) +
       "초 · 도착 " +
       hits +
-      "개"
+      "/" +
+      balls.length
     : tool
       ? tool === "erase"
         ? "지울 부품을 누르세요"
@@ -5593,6 +5785,7 @@ function draw() {
         boardH / 10 +
         " cm · 눈금 2 cm" +
         measure(parts[sel]);
+  updateTimer();
 }
 function edit() {
   engine = null;
@@ -5970,6 +6163,12 @@ $("erase").onclick = () => {
 $("more").onclick = (e) => {
   if (e.target.tagName === "BUTTON") $("more").open = false;
 };
+if ($("clearLog")) {
+  $("clearLog").onclick = () => {
+    records = [];
+    renderRecords();
+  };
+}
 document.addEventListener("keydown", (e) => {
   if (e.key === "Escape") {
     edit();
@@ -6452,7 +6651,7 @@ let last = performance.now(),
 function frame(now) {
   if (running) {
     debt += Math.min(60, now - last) * Number($("speed").value);
-    while (debt >= 1000 / 240) {
+    while (debt >= 1000 / 240 && !balls.every((b) => b.done)) {
       tick();
       debt -= 1000 / 240;
     }

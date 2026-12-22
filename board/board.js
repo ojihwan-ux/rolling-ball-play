@@ -201,6 +201,9 @@ let parts = [],
   bodies = [],
   hits = 0,
   time = 0,
+  splits = [],
+  records = [],
+  runRecorded = false,
   audio;
 
 function valid(arr) {
@@ -386,6 +389,8 @@ function launch() {
   balls = [];
   hits = 0;
   time = 0;
+  splits = [];
+  runRecorded = false;
   function ball(p, waiting) {
     const b = Bodies.polygon(p.x, p.y, 72, 10, {
       restitution: 0.05,
@@ -526,12 +531,98 @@ function tick() {
         if (Math.abs(p.x) < o.l / 2 - 7 && p.y > -15 && p.y < 10) {
           hits++;
           b.done = true;
+          splits.push((b.waiting ? "B" : "A") + " " + time.toFixed(2) + "초");
           break;
         }
       }
     if (x < -12 || x > boardW + 12 || y > boardH + 12) b.done = true;
     if (b.done) Composite.remove(engine.world, b);
   }
+  if (!runRecorded && balls.length && balls.every((b) => b.done)) {
+    finishRun();
+  }
+}
+function finishRun() {
+  if (runRecorded) return;
+  runRecorded = true;
+  const total = balls.length,
+    allIn = total > 0 && hits === total;
+  records.unshift({
+    no: records.length + 1,
+    time,
+    hits,
+    total,
+    allIn,
+    splits: [...splits],
+  });
+  if (records.length > 20) records.pop();
+  renderRecords();
+  if (allIn && audio) {
+    for (const [f, dt] of [
+      [587.3, 0],
+      [880, 0.11],
+    ]) {
+      const s = audio.createOscillator(),
+        g = audio.createGain();
+      s.frequency.value = f;
+      g.gain.setValueAtTime(0.08, audio.currentTime + dt);
+      g.gain.exponentialRampToValueAtTime(0.001, audio.currentTime + dt + 0.35);
+      s.connect(g).connect(audio.destination);
+      s.start(audio.currentTime + dt);
+      s.stop(audio.currentTime + dt + 0.38);
+    }
+  }
+}
+function renderRecords() {
+  const el = $("watchLog");
+  if (!el?.replaceChildren) return;
+  el.replaceChildren();
+  if (!records.length) {
+    const s = document.createElement("small");
+    s.textContent = "모든 구슬이 도착통에 모이면 걸린 시간이 자동으로 기록돼요.";
+    el.append(s);
+    return;
+  }
+  for (const r of records) {
+    const row = document.createElement("div");
+    row.className = "watch-item" + (r.allIn ? " all" : "");
+    const title = document.createElement("b");
+    title.textContent =
+      "#" +
+      r.no +
+      " · " +
+      r.time.toFixed(2) +
+      "초" +
+      (r.allIn ? " (전원 도착)" : " (" + r.hits + "/" + r.total + " 도착)");
+    row.append(title);
+    if (r.splits.length) {
+      const sp = document.createElement("small");
+      sp.textContent = r.splits.join(" · ");
+      row.append(sp);
+    }
+    el.append(row);
+  }
+}
+function updateTimer() {
+  const t = $("timer");
+  if (!t) return;
+  const total = engine ? balls.length : parts.filter(isBall).length,
+    allIn = !!engine && total > 0 && hits === total;
+  t.className = allIn ? "done" : running ? "run" : "";
+  if (!engine) {
+    t.textContent = "⏱ 0.00초";
+    return;
+  }
+  const hasGoal = parts.some((o) => o.k === "goal");
+  t.textContent =
+    "⏱ " +
+    time.toFixed(2) +
+    "초" +
+    (allIn
+      ? " · 전원 도착!"
+      : hasGoal && total
+        ? " · " + hits + "/" + total
+        : "");
 }
 
 // rendering
@@ -725,10 +816,11 @@ function draw() {
   $("msg").textContent = engine
     ? (running ? "실험 중" : "멈춤") +
       " · " +
-      time.toFixed(1) +
+      time.toFixed(2) +
       "초 · 도착 " +
       hits +
-      "개"
+      "/" +
+      balls.length
     : tool
       ? tool === "erase"
         ? "지울 부품을 누르세요"
@@ -743,6 +835,7 @@ function draw() {
         boardH / 10 +
         " cm · 눈금 2 cm" +
         measure(parts[sel]);
+  updateTimer();
 }
 function edit() {
   engine = null;
@@ -1120,6 +1213,12 @@ $("erase").onclick = () => {
 $("more").onclick = (e) => {
   if (e.target.tagName === "BUTTON") $("more").open = false;
 };
+if ($("clearLog")) {
+  $("clearLog").onclick = () => {
+    records = [];
+    renderRecords();
+  };
+}
 document.addEventListener("keydown", (e) => {
   if (e.key === "Escape") {
     edit();
@@ -1602,7 +1701,7 @@ let last = performance.now(),
 function frame(now) {
   if (running) {
     debt += Math.min(60, now - last) * Number($("speed").value);
-    while (debt >= 1000 / 240) {
+    while (debt >= 1000 / 240 && !balls.every((b) => b.done)) {
       tick();
       debt -= 1000 / 240;
     }
