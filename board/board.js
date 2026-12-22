@@ -1622,7 +1622,7 @@ canvas.onlostpointercapture = () => {
   refresh();
 };
 $("run").onclick = () => {
-  if (engine && (balls.every((b) => b.done) || time > 60)) edit();
+  if (engine && (balls.every((b) => b.done) || time > 180)) edit();
   if (!engine) {
     if (!parts.some((o) => isBall(o))) {
       $("msg").textContent = "구슬을 먼저 놓으세요";
@@ -1675,6 +1675,58 @@ function loadParts(arr) {
   clearSel();
   refresh();
 }
+function makeShowcase4() {
+  const fixedRail = (x, y, l, a) => ({ ...unit("rail", x, y, l, a), n: 2 });
+  const guardWall = (x, y, l) => ({ ...unit("wall", x, y, l, 90), n: 2 });
+  const stopPinFor = (rail, lx, bump = 1.4) => {
+    const p = unit("pin", 0, 0),
+      yPin = -5 - bump + p.r,
+      dSum = 10 + p.r + 0.4,
+      dx = Math.sqrt(Math.max(0, dSum * dSum - (yPin - -15) ** 2)),
+      side = Math.sign(Math.sin(rail.a * rad)) || 1;
+    return Object.assign(p, pos(rail, lx + side * dx, yPin));
+  };
+  const ang = 4.0;
+  const r1 = fixedRail(781, 125, 1330, ang),
+    r2 = fixedRail(878, 275, 1315, -ang),
+    r3 = fixedRail(810, 425, 1270, ang),
+    r4 = fixedRail(830, 580, 1410, -ang),
+    r5 = fixedRail(755, 740, 1380, ang),
+    r6 = fixedRail(872, 900, 1325, -ang),
+    lever = { ...unit("rail", 100, 380, 640, 90), n: 1, p: 28 };
+  return [
+    r1,
+    r2,
+    r3,
+    r4,
+    r5,
+    r6,
+    lever,
+    guardWall(55, 670, 150),
+    guardWall(1528, 200, 110),
+    guardWall(180, 350, 110),
+    guardWall(1528, 505, 110),
+    guardWall(1528, 825, 110),
+    guardWall(120, 985, 130),
+    Object.assign(unit("start", 0, 0), pos(r2, 580, -15)),
+    Object.assign(unit("waiting", 0, 0), pos(r3, 80, -15)),
+    stopPinFor(r3, 80, 1.4),
+    Object.assign(unit("waiting", 0, 0), pos(r5, 100, -15)),
+    stopPinFor(r5, 100, 1.4),
+    Object.assign(unit("waiting", 0, 0), pos(r1, -660, -15)),
+    stopPinFor(r1, -660, 1.4),
+    unit("goal", 195, 1020, 150, 0),
+  ];
+}
+function openShowcase() {
+  setBoardSize(1600, 1100);
+  loadParts(makeShowcase4());
+  $("front")?.click();
+  $("msg").textContent =
+    "예시 작품 불러옴 (4구 최장 기록 · 약 56초) — ▶ 굴리기를 눌러 보세요!";
+}
+if ($("showcaseBtn")) $("showcaseBtn").onclick = openShowcase;
+if ($("showcaseMenu")) $("showcaseMenu").onclick = openShowcase;
 $("clear").onclick = () => loadParts([]);
 $("save").onclick = () => {
   const a = document.createElement("a");
@@ -1705,7 +1757,7 @@ function frame(now) {
       tick();
       debt -= 1000 / 240;
     }
-    if (balls.every((b) => b.done) || time > 60) {
+    if (balls.every((b) => b.done) || time > 180) {
       running = false;
       $("run").textContent = "▶ 다시 굴리기";
       draw();

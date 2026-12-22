@@ -413,6 +413,20 @@
       border-radius: 8px;
       white-space: nowrap;
     }
+    #showcaseBtn {
+      width: 100%;
+      margin-top: 10px;
+      padding: 9px 10px;
+      font-size: 13px;
+      color: #0b6e5e;
+      background: #e6f8f4;
+      border: 1px solid #8ad8c7;
+      border-radius: 10px;
+      text-align: center;
+    }
+    #showcaseBtn:hover {
+      background: #d5f3ec;
+    }
     #tips {
       margin-top: 16px;
       border-top: 1px solid #edf1f6;
@@ -485,7 +499,21 @@
         margin-top: 6px;
         padding: 8px 10px;
       }
-      #tips {
+      #showcaseBtn {
+      width: 100%;
+      margin-top: 10px;
+      padding: 9px 10px;
+      font-size: 13px;
+      color: #0b6e5e;
+      background: #e6f8f4;
+      border: 1px solid #8ad8c7;
+      border-radius: 10px;
+      text-align: center;
+    }
+    #showcaseBtn:hover {
+      background: #d5f3ec;
+    }
+    #tips {
         margin-top: 8px;
         padding-top: 6px;
       }
@@ -608,7 +636,7 @@
       <summary aria-label="더 보기">•••</summary>
       <div class="menu">
         <button id="save">설계 저장</button><button id="open">파일 열기</button
-        ><input type="file" hidden id="file" accept=".json" /><a
+        ><button id="showcaseMenu">★ 4구 최장 기록 예시</button><input type="file" hidden id="file" accept=".json" /><a
           href="../../?classic"
           target="_top"
           >기존 3D 공방 ↗</a
@@ -626,6 +654,7 @@
       <div id="inspector" hidden>
         <div id="props"></div>
       </div>
+      <button id="showcaseBtn" type="button">★ 예시 작품 (4구 · 56초)</button>
       <div id="tips">
         <details>
           <summary>핀은 어떻게 꽂나요?</summary>
@@ -707,5 +736,5 @@
   </main>
   <script src="matter.min.js"></script>
   <script src="view.js?v=orient1"></script>
-  <script src="board.js?v=watch1"></script>
+  <script src="board.js?v=demo1"></script>
 </html>
