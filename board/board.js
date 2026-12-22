@@ -687,7 +687,7 @@ function draw() {
   $("undo").disabled = !history.length;
   $("erase").classList.toggle("active", tool === "erase");
   if (!view)
-    for (const id of ["front", "angle", "orbit", "minus", "plus"])
+    for (const id of ["front", "angle", "orbit", "pan", "minus", "plus"])
       $(id).hidden = true;
 
   if (view)
@@ -1046,6 +1046,7 @@ $("erase").onclick = () => {
   sel = -1;
   if (on) tool = "erase";
   $("orbit").classList.remove("active");
+  $("pan")?.classList.remove("active");
   refresh();
 };
 $("more").onclick = (e) => {
@@ -1092,6 +1093,7 @@ for (let k of categories.flat()) {
 
   b.onpointerdown = (e) => {
     $("orbit").classList.remove("active");
+    $("pan")?.classList.remove("active");
     b.setPointerCapture(e.pointerId);
   };
   b.onpointerup = (e) => {
@@ -1151,7 +1153,10 @@ canvas.onpointerdown = (e) => {
     if (p.x >= 0 && p.x <= 800 && p.y >= 0 && p.y <= 700) add(tool, p);
     return;
   }
-  if (engine) return;
+  if (engine) {
+    view?.startDrag?.(e, "rotate");
+    return;
+  }
   let p = point(e),
     o = parts[sel],
     f;
@@ -1181,6 +1186,8 @@ canvas.onpointerdown = (e) => {
       clientX: e.clientX,
       clientY: e.clientY,
     };
+  } else {
+    view?.startDrag?.(e, "pan");
   }
   panel();
   draw();
