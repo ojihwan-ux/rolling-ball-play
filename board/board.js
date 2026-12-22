@@ -8,6 +8,13 @@ const rad = Math.PI / 180,
   round = Math.round;
 // name, default length in mm, initial angle, icon path, usage
 const catalog = {
+  cart: [
+    "밀기 카트",
+    96,
+    -10,
+    "M5 23H45V10",
+    "핀 없이 두 레일 위에 걸쳐요. 구슬 A가 턱을 밀면 카트 반대쪽이 B를 밀어요. 턱 방향과 높이를 조절하세요.",
+  ],
   straw: [
     "빨대 블록",
     160,
@@ -156,7 +163,9 @@ const catalog = {
     "구슬이 닿으면 소리가 나요.",
   ],
 };
-const strip = (o) => o.k === "rail",
+const fixedTypes = ["wall", "stick", "ruler", "slow", "bounce", "bumps"];
+const strip = (o) =>
+    o.k === "rail" || o.k === "cart" || fixedTypes.includes(o.k),
   free = (o) => strip(o) && !o.n,
   isBall = (o) => ["start", "waiting"].includes(o.k);
 const pivot = (o) =>
@@ -168,8 +177,8 @@ function unit(k, x, y, l = catalog[k][1], a = catalog[k][2]) {
     y,
     l,
     a,
-    n: 0,
-    tab: 0,
+    n: fixedTypes.includes(k) ? 2 : 0,
+    tab: k === "cart" ? 18 : 0,
     p: k === "gate" ? 6 : 50,
     u: 12,
     v: 88,
@@ -414,6 +423,7 @@ const colors = {
   waiting: "#218be3",
   rail: "#fff",
   wall: "#fff",
+  cart: "#17ad94",
   start: "#ef6436",
   goal: "#079c86",
 
@@ -447,12 +457,33 @@ function marble(x, y, fill, r = 10) {
   g.addColorStop(1, "#392e40");
   disk(x, y, r, g);
 }
-const pinned = (o) =>
-  strip(o)
-    ? o.n === 2
-    : ["rail", "wall", "stick", "ruler", "slow", "bounce", "bumps"].includes(
-        o.k,
-      );
+const pinned = (o) => strip(o) && o.n === 2;
+function pinAt(e) {
+  const q = view ? view.point(e, 38) : point(e);
+  let best = 10,
+    found;
+  parts.forEach((o, i) => {
+    if (!strip(o) || !o.n) return;
+    const p = local(o, q);
+    for (const f of o.n === 2 ? ["u", "v"] : ["p"]) {
+      const d = Math.hypot(p.x - (o[f] / 100 - 0.5) * o.l, p.y);
+      if (d < best) {
+        found = { i, f };
+        best = d;
+      }
+    }
+  });
+  return found;
+}
+function removePin(i, f) {
+  const o = parts[i];
+  if (!o?.n) return;
+  checkpoint();
+  if (o.n === 2) o.p = f === "u" ? o.v : o.u;
+  o.n--;
+  sel = tool === "erase" ? -1 : i;
+  refresh();
+}
 function handles(o) {
   let a = [];
   if (pinned(o))
@@ -626,13 +657,18 @@ function panel() {
           draw();
           return;
         }
-        checkpoint();
-        if (o.n === 2) o.p = o.u;
-        o.n--;
-        refresh();
+        removePin(sel, "v");
       };
       box.append(b);
     }
+    if (o.n) {
+      const hint = document.createElement("small");
+      hint.style.display = "block";
+      hint.textContent = "핀 머리를 누르면 빠지고 끌면 위치가 바뀌어요.";
+      box.append(hint);
+    }
+  }
+  if (o && ["rail", "cart"].includes(o.k)) {
     const tab = document.createElement("p");
     tab.textContent = "띠 끝에 턱 붙이기";
     box.append(tab);
@@ -815,7 +851,7 @@ function add(k, p) {
   refresh();
 }
 const categories = [
-  ["rail", "pin", "start", "waiting", "wall", "goal"],
+  ["rail", "pin", "cart", "wall", "start", "waiting", "goal"],
   ["straw", "stick", "ruler", "cup", "tube", "domino"],
   [
     "bumps",
@@ -862,6 +898,7 @@ for (let k of categories.flat()) {
     [name, , , path] = catalog[k];
   b.dataset.k = k;
   const art = {
+    cart: '<path d="M4 22L36 16V5L47 9V24L15 31L4 27Z" fill="#188e88"/><path d="M4 22L36 16L47 20L15 27Z" fill="#75e6ca"/><path d="M36 5L47 9V20L36 16Z" fill="#fc993f"/>',
     rail: '<path d="M4 17l33-9 12 6-33 10z" fill="#fffdf5"/><path d="M16 24l33-10v6l-33 10z" fill="#e4d8c4"/><path d="M4 17l12 7v6L4 23z" fill="#c6b79c"/>',
     pin: '<path d="M15 31L32 12" stroke="#8898ab" stroke-width="2"/><circle cx="32" cy="12" r="8" fill="url(#pin)"/>',
     wall: '<path d="M19 6l9-4 6 4v23l-10 4-5-3z" fill="#c9bfac"/><path d="M24 10l10-4v23l-10 4z" fill="#f9efd9"/>',
@@ -926,7 +963,10 @@ for (let k of categories.flat()) {
 }
 show(0);
 canvas.onpointerdown = (e) => {
+  if (drag) return;
+  const picked = !engine && pinAt(e);
   if (tool === "erase") {
+    if (picked) return removePin(picked.i, picked.f);
     const i = parts.findLastIndex((o) => hit(o, point(e)));
     if (i >= 0) {
       checkpoint();
@@ -951,12 +991,20 @@ canvas.onpointerdown = (e) => {
     view?.insert(o, pin);
     return;
   }
-  if (tool) return add(tool, point(e));
+  if (tool) {
+    const p = point(e);
+    if (p.x >= 0 && p.x <= 800 && p.y >= 0 && p.y <= 700) add(tool, p);
+    return;
+  }
   if (engine) return;
   let p = point(e),
     o = parts[sel],
     f;
-  if (o) {
+  if (picked) {
+    sel = picked.i;
+    o = parts[sel];
+    f = picked.f;
+  } else if (o) {
     let q = local(o, p);
     f = handles(o)
       .sort((a, b) => Math.abs(q.x - a[1]) - Math.abs(q.x - b[1]))
@@ -969,13 +1017,25 @@ canvas.onpointerdown = (e) => {
   o = parts[sel];
   if (o) {
     canvas.setPointerCapture(e.pointerId);
-    drag = { p, f, o: { ...o } };
+    drag = {
+      p,
+      f,
+      o: { ...o },
+      picked,
+      clientX: e.clientX,
+      clientY: e.clientY,
+    };
   }
   panel();
   draw();
 };
 canvas.onpointermove = (e) => {
   if (!drag) return;
+  if (
+    !drag.changed &&
+    Math.hypot(e.clientX - drag.clientX, e.clientY - drag.clientY) < 4
+  )
+    return;
   if (!drag.changed) {
     checkpoint();
     drag.changed = true;
@@ -1013,6 +1073,9 @@ canvas.onpointermove = (e) => {
       f === "u" ? o.v - 1 : 98,
     );
   draw();
+};
+canvas.onpointerup = () => {
+  if (drag?.picked && !drag.changed) removePin(drag.picked.i, drag.picked.f);
 };
 canvas.onlostpointercapture = () => {
   if (drag?.changed && !drag.f) snap(parts[sel]);
