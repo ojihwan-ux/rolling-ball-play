@@ -71,7 +71,8 @@
     }
     header {
       background: white;
-      padding: 0 22px;
+      padding: 0 max(22px, env(safe-area-inset-right)) 0
+        max(22px, env(safe-area-inset-left));
       height: 68px;
       border-bottom: 1px solid #e4e7ec;
     }
@@ -337,7 +338,8 @@
     }
     @media (max-width: 1024px) {
       header {
-        padding: 0 12px;
+        padding: 0 max(12px, env(safe-area-inset-right)) 0
+          max(12px, env(safe-area-inset-left));
         gap: 6px;
       }
       main {
@@ -354,6 +356,52 @@
       .bar button {
         padding: 7px 10px;
         font-size: 12px;
+      }
+    }
+    @media (max-width: 1024px) and (orientation: portrait) {
+      main {
+        display: flex;
+        flex-direction: column-reverse;
+      }
+      aside {
+        height: auto;
+        max-height: 30%;
+        padding: 10px max(12px, env(safe-area-inset-right))
+          max(10px, env(safe-area-inset-bottom))
+          max(12px, env(safe-area-inset-left));
+        border-top: 1px solid #e4e7ec;
+      }
+      section {
+        flex: 1;
+        min-height: 0;
+      }
+      #library h3,
+      #library small {
+        display: none;
+      }
+      #tools {
+        display: flex;
+        overflow-x: auto;
+        gap: 8px;
+        margin-bottom: 6px;
+      }
+      #tools button {
+        flex: 1 0 84px;
+        padding: 6px 4px;
+        touch-action: pan-x;
+      }
+      #tools svg {
+        width: 56px;
+        height: 36px;
+        margin-bottom: 2px;
+      }
+      #inspector {
+        margin-top: 6px;
+        padding: 8px 10px;
+      }
+      #tips {
+        margin-top: 8px;
+        padding-top: 6px;
       }
     }
     @media (pointer: coarse) {
@@ -558,6 +606,6 @@
     </section>
   </main>
   <script src="matter.min.js"></script>
-  <script src="view.js?v=size1"></script>
-  <script src="board.js?v=size1"></script>
+  <script src="view.js?v=orient1"></script>
+  <script src="board.js?v=orient1"></script>
 </html>
