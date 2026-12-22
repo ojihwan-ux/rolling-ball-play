@@ -93,7 +93,7 @@ const catalog = {
     "구슬이 옆으로 튀거나 레일 끝을 넘는 것을 막아요.",
   ],
   pin: [
-    "자유 핀",
+    "핀",
     0,
     0,
     "M26 16v13M20 11a6 6 0 1 0 12 0a6 6 0 1 0-12 0",
@@ -614,7 +614,7 @@ function draw() {
         : tool === "mount"
           ? "띠 위는 고정핀 · 빈 곳은 자유 핀"
           : tool === "pin"
-            ? "연속 꽂기 · 자유 핀을 다시 누르면 종료"
+            ? "레일 위는 고정핀 · 빈 곳은 자유 핀"
             : catalog[tool][0] + " 놓을 곳을 누르세요"
       : (parts.length ? parts.length + "개 부품 · " : "") +
         "80 × 70 cm · 눈금 2 cm" +
@@ -860,7 +860,70 @@ function snap(t) {
 function boardPoint(e) {
   return view ? view.point(e, 0) : point(e);
 }
-function placePin(e, repeat = false) {
+// Test the visible strip through its full 3D depth, front to back.
+function railTarget(e) {
+  const front = point(e),
+    back = boardPoint(e);
+  let best;
+  for (let i = parts.length - 1; i >= 0; i--) {
+    const o = parts[i];
+    if (!strip(o)) continue;
+    const a = local(o, front),
+      b = local(o, back);
+    let lo = 0,
+      hi = 1;
+    for (const [u, v, extent] of [
+      [a.x, b.x, o.l / 2 + 2],
+      [a.y, b.y, 7],
+    ]) {
+      if (Math.abs(u - v) < 1e-8) {
+        if (Math.abs(u) > extent) hi = -1;
+        continue;
+      }
+      const m = (-extent - u) / (v - u),
+        n = (extent - u) / (v - u);
+      lo = Math.max(lo, Math.min(m, n));
+      hi = Math.min(hi, Math.max(m, n));
+    }
+    if (lo > hi || (best && best.depth <= lo)) continue;
+    best = {
+      i,
+      o,
+      depth: lo,
+      pin: clamp(round(((a.x + (b.x - a.x) * lo) / o.l + 0.5) * 100), 2, 98),
+    };
+  }
+  return best;
+}
+function placePin(e, repeat = false, moving = false) {
+  const target = railTarget(e);
+  if (target) {
+    const { o, pin } = target;
+    if (o.n === 2 || (o.n === 1 && Math.abs(pin - o.p) < 3)) {
+      $("msg").textContent =
+        o.n === 2
+          ? "이미 핀 두 개로 고정됐어요"
+          : "첫 핀에서 조금 떨어진 곳을 눌러 주세요";
+      return;
+    }
+    if (moving) parts.splice(sel, 1);
+    else checkpoint();
+    if (o.n === 0) o.p = pin;
+    else [o.u, o.v] = [o.p, pin].sort((a, b) => a - b);
+    o.n++;
+    if (!repeat) {
+      edit();
+      sel = parts.indexOf(o);
+    }
+    refresh();
+    view?.insert(o, pin);
+    $("msg").textContent =
+      o.n === 1
+        ? "핀 1개 · 회전축이 생겼어요. 하나 더 꽂으면 고정돼요."
+        : "핀 2개 · 레일 고정 완료";
+    return;
+  }
+  if (moving) return;
   const p = boardPoint(e);
   if (p.x < 0 || p.y < 0 || p.x > 800 || p.y > 700) return;
   checkpoint();
@@ -973,10 +1036,7 @@ for (let k of categories.flat()) {
       e.clientX <= rect.right &&
       e.clientY >= rect.top &&
       e.clientY <= rect.bottom &&
-      p.x >= 0 &&
-      p.y >= 0 &&
-      p.x <= 800 &&
-      p.y <= 700
+      (k === "pin" || (p.x >= 0 && p.y >= 0 && p.x <= 800 && p.y <= 700))
     )
       k === "pin" ? placePin(e) : add(k, p);
     else {
@@ -1019,21 +1079,7 @@ canvas.onpointerdown = (e) => {
   }
 
   if (tool === "pin") return placePin(e, true);
-  if (tool === "mount") {
-    const o = parts[sel],
-      q = local(o, point(e));
-    if (Math.abs(q.y) > 6 || Math.abs(q.x) > o.l / 2) return placePin(e);
-    const pin = clamp(round((q.x / o.l + 0.5) * 100), 2, 98);
-    if (o.n === 1 && Math.abs(pin - o.p) < 3) return;
-    checkpoint();
-    if (o.n === 0) o.p = pin;
-    else [o.u, o.v] = [o.p, pin].sort((a, b) => a - b);
-    o.n++;
-    edit();
-    refresh();
-    view?.insert(o, pin);
-    return;
-  }
+  if (tool === "mount") return placePin(e);
   if (tool) {
     const p = point(e);
     if (p.x >= 0 && p.x <= 800 && p.y >= 0 && p.y <= 700) add(tool, p);
@@ -1129,7 +1175,9 @@ canvas.onpointermove = (e) => {
     );
   draw();
 };
-canvas.onpointerup = () => {
+canvas.onpointerup = (e) => {
+  if (drag?.changed && parts[sel]?.k === "pin") placePin(e, false, true);
+
   if (drag?.picked && !drag.changed) removePin(drag.picked.i, drag.picked.f);
 };
 canvas.onlostpointercapture = () => {
