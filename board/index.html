@@ -615,6 +615,25 @@
         display: none;
       }
     }
+  
+    body { display:flex; flex-direction:column; height:100vh; height:100dvh }
+    body > header { flex:none }
+    body > main { flex:1; min-height:0; height:auto }
+    #credits {
+      flex:none; text-align:center; border-top:1px solid #d8dadd;
+      padding:6px 4px calc(6px + env(safe-area-inset-bottom));
+      background:#faf9f5; color:#526071; font-size:12px; line-height:1.5;
+      letter-spacing:0;
+    }
+    #credits button {font:inherit;color:inherit;border:0;background:none;padding:2px 4px;min-height:0}
+    #credits button:hover, #credits button:focus-visible {color:#006f63;text-decoration:underline}
+    .notice {width:min(440px,92vw);padding:24px;border:none;border-radius:16px;color:#26394a;line-height:1.75;word-break:keep-all}
+    .notice::backdrop {background:#10233488}
+    .notice h2 {margin:0;font-size:19px}
+    .notice form {text-align:right}
+    .notice a {color:#086e64;text-decoration:underline}
+    @media(max-width:480px){#credits {font-size:11px}}
+    @media(max-height:650px){#credits div{display:inline;margin-right:8px}#credits{padding-block:2px;font-size:11px}}
   </style>
   <header>
     <div class="brand">
@@ -734,6 +753,23 @@
       </footer>
     </section>
   </main>
+  <div id="credits" role="contentinfo">
+    <div>Copyright © 2026 여수발명교육센터. All rights reserved.</div>
+    <button type="button" onclick="document.getElementById('useTerms').showModal()">이용약관</button> ·
+    <button type="button" onclick="document.getElementById('dataNotice').showModal()">개인정보 처리방침</button>
+  </div>
+  <dialog class="notice" id="useTerms" aria-labelledby="termsTitle" onkeydown="event.stopPropagation()">
+    <h2 id="termsTitle">이용약관</h2>
+    <p>롤링볼 공방은 학생들이 장치를 설계하고 작동 원리를 실험하는 교육용 시뮬레이터입니다. 수업과 개인 학습에 이용할 수 있습니다.</p>
+    <p>실제 장치의 움직임은 재료와 조립 상태에 따라 달라질 수 있습니다. 설계를 보관하려면 화면을 닫기 전에 ‘설계 저장’을 선택하세요.</p>
+    <form method="dialog"><button>닫기</button></form>
+  </dialog>
+  <dialog class="notice" id="dataNotice" aria-labelledby="dataTitle" onkeydown="event.stopPropagation()">
+    <h2 id="dataTitle">개인정보 처리방침</h2>
+    <p>롤링볼 공방은 회원 가입이나 이름 입력 없이 이용할 수 있습니다. 설계와 실험 기록은 브라우저에서 처리하며 공방 서버로 전송하지 않습니다. 저장한 설계 파일은 기기에서 직접 삭제할 수 있습니다.</p>
+    <p>GitHub Pages로 접속하면 GitHub가 보안을 위해 접속자의 IP 주소를 기록합니다. <a target="_blank" rel="noopener noreferrer" href="https://docs.github.com/en/pages/getting-started-with-github-pages/what-is-github-pages">GitHub Pages 안내</a></p>
+    <form method="dialog"><button>닫기</button></form>
+  </dialog>
   <script src="matter.min.js"></script>
   <script src="view.js?v=orient1"></script>
   <script src="board.js?v=demo2"></script>
