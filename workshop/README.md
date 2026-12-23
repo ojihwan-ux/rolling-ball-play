@@ -1,6 +1,6 @@
 ﻿# 여수발명교육센터 온라인 발명공방
 
-[체험 사이트](https://yeosu-marble-festa.ochrebug64.chatgpt.site/)
+[체험 사이트](https://yeosu-invention-lab.ochrebug64.chatgpt.site/)
 
 Google 로그인 후 롤링볼 페스타와 나무탑 연구소를 선택합니다. 체험 기간에는 로그인한 모든 사용자가 대회를 개설하고 자신이 만든 방을 관리할 수 있습니다.
 
