@@ -1,0 +1,9 @@
+{
+  "dependencies": {
+    "@dimforge/rapier3d-compat": "^0.17.3",
+    "cannon-es": "^0.20.0",
+    "esbuild": "^0.28.2",
+    "javascript-lp-solver": "^1.2.0",
+    "three": "^0.170.0"
+  }
+}

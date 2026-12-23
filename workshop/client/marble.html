@@ -1,0 +1,26 @@
+<!doctype html><html lang="ko"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>롤링볼 페스타 · 여수발명교육센터</title>
+<link rel="stylesheet" href="/font.css"><link rel="stylesheet" href="/style.css">
+<div class="cosmos" aria-hidden="true"><div></div></div><header><a href="/" style="text-decoration:none;color:white;font-weight:bold">‹ 게임 선택</a><button id="brand"><i>★</i> 롤링볼 페스타</button><div id="nav"></div></header>
+<main id="home"><section class="hero">
+<div class="logo"><span>★　MARBLE GRAND PRIX　★</span><h1>롤링볼 <em>페스타</em></h1></div>
+<svg viewBox="0 0 600 320" aria-hidden="true">
+<defs>
+<linearGradient id="road" x2=".8" y2=".4"><stop stop-color="#55ffff"/><stop offset=".44" stop-color="#5351ff"/><stop offset="1" stop-color="#ff51ce"/></linearGradient>
+<radialGradient id="shine" cx=".36" cy=".23" r=".78"><stop stop-color="white" stop-opacity=".62"/><stop offset=".48" stop-color="white" stop-opacity="0"/><stop offset=".85" stop-color="#44104c" stop-opacity=".32"/><stop offset="1" stop-color="white" stop-opacity=".38"/></radialGradient>
+<g id="orb" stroke="#241148" stroke-width="4"><circle r="49" fill="currentColor"/><circle r="47" fill="url(#shine)" stroke="none"/><path d="M-32 -20Q-23 -34 -10 -35" stroke="white" stroke-width="7" stroke-linecap="round" fill="none"/><path d="M-15 0v8m30-8v8M-7 12q7 11 14 0" stroke-linecap="round" stroke-width="6" fill="none"/><path d="M-28 15h6m44 0h6" stroke="#ff627b" stroke-width="5" stroke-linecap="round"/></g>
+<path id="track" d="M-25 58 Q160 164 389 98 C590 40 631 187 369 235 Q132 278 23 178"/>
+<path id="spark" d="M0 -22Q2 -3 18 0Q2 3 0 22Q-2 3 -18 0Q-2 -3 0 -22"/>
+</defs>
+<g fill="none" stroke-linecap="round"><use href="#track" stroke="#170f46" stroke-width="59" transform="translate(0 12)"/><use href="#track" stroke="#4632be" stroke-width="52" transform="translate(0 9)"/><use href="#track" stroke="#ccffff" stroke-width="49"/><use href="#track" stroke="url(#road)" stroke-width="42"/><use class="trail" href="#track" stroke="white" stroke-opacity=".7" stroke-dasharray="12 20" stroke-width="4"/></g>
+<g class="riders"><use href="#orb" transform="translate(134 66) rotate(15) scale(.68)" color="#fc66ba"/><use href="#orb" transform="translate(266 84) rotate(-14) scale(.86)" color="#4bfcd5"/><use href="#orb" transform="translate(455 145) rotate(-19) scale(1.1)" color="#58baff"/><use href="#orb" transform="translate(241 183) rotate(-14) scale(1.52)" color="#ffcc12"/></g>
+<g fill="#ffed69"><use href="#spark" x="55" y="135"/><use href="#spark" x="371" y="40"/><use href="#spark" x="485" y="247"/></g>
+<g fill="#fff"><use href="#spark" x="156" y="157"/><use href="#spark" x="348" y="182"/><use href="#spark" x="543" y="53"/></g>
+<path d="M315 146l63 -8m-53 27 24 -4m-29 24 66 -9" stroke="#fff" stroke-width="6" stroke-linecap="round"/>
+</svg><p><b>A 1개</b>로 구조물을 움직여 <b>B 3개</b>를 출발시켜요!<br>마지막 구슬이 가장 늦게 도착하면 <b>1등!</b></p></section>
+<section class="ticket"><div class="band">✦　RACE PASS <span>▌▍▎▌▍▌▎▍▌</span></div><form id="join"><h2>우리 반 입장권</h2><p>선생님이 알려 준 참여 코드를 입력하세요.</p>
+<input id="code" inputmode="numeric" maxlength="7" pattern="[0-9]{7}" required placeholder="7자리 숫자" aria-label="참여 코드"><button class="purple">▶　입장하기</button></form>
+<div class="tear"><button id="create">＋　코드 없이 연습하기</button></div><div id="recent"></div></section></main>
+<article id="room" hidden></article><div id="studio" hidden><iframe title="우드락 공방" id="editor"></iframe></div>
+<footer>Copyright © 2026 여수발명교육센터. All rights reserved.<br><button id="terms">이용약관</button> · <button id="privacy">개인정보 처리방침</button></footer>
+<dialog id="popup"></dialog><div id="toast" hidden></div>
+<script src="/board/matter.min.js"></script><script src="/sim.js"></script><script src="/app.js"></script></html>

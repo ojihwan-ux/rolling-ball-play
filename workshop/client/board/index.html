@@ -1,0 +1,786 @@
+<!doctype html>
+<html lang="ko">
+  <meta charset="UTF-8" /><meta
+    name="viewport"
+    content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no, viewport-fit=cover"
+  /><title>롤링볼 공방 · 3D</title
+  ><style>
+    * {
+      box-sizing: border-box;
+      -webkit-tap-highlight-color: transparent;
+    }
+    html,
+    body {
+      margin: 0;
+      overflow: hidden;
+      overscroll-behavior: none;
+      user-select: none;
+      -webkit-user-select: none;
+      -webkit-touch-callout: none;
+    }
+    body {
+      color: #243448;
+      font:
+        14px/1.5 "Pretendard",
+        "Malgun Gothic",
+        system-ui,
+        sans-serif;
+      letter-spacing: -0.4px;
+      background: #f7f8fb;
+    }
+    button,
+    select,
+    summary,
+    a {
+      font: inherit;
+      font-weight: 650;
+      color: inherit;
+      cursor: pointer;
+      text-decoration: none;
+      touch-action: manipulation;
+    }
+    button,
+    select {
+      border: 1px solid #dde3ea;
+      border-radius: 10px;
+      background: white;
+      padding: 9px 13px;
+    }
+    button:hover,
+    summary:hover {
+      background: #edf2f8;
+    }
+    button.active {
+      color: #005d62;
+      background: #dbf6ef;
+      border-color: #50bfa7;
+    }
+    button:disabled {
+      opacity: 0.42;
+      cursor: default;
+    }
+    header,
+    .row,
+    .brand,
+    .bar,
+    footer,
+    nav {
+      display: flex;
+      align-items: center;
+      gap: 8px;
+    }
+    header {
+      background: white;
+      padding: 0 max(22px, env(safe-area-inset-right)) 0
+        max(22px, env(safe-area-inset-left));
+      height: 68px;
+      border-bottom: 1px solid #e4e7ec;
+    }
+    .brand {
+      margin-right: auto;
+      font-size: 20px;
+      font-weight: 900;
+      letter-spacing: -1px;
+    }
+    .brand svg {
+      width: 36px;
+    }
+    .brand b {
+      color: #138679;
+      background: #e4f7ef;
+      font-size: 12px;
+      padding: 1px 6px;
+      border-radius: 6px;
+    }
+    #run {
+      background: #fc6123;
+      color: white;
+      border: none;
+      padding: 11px 26px;
+      box-shadow: 0 3px 8px #dc591423;
+    }
+    #run:hover {
+      background: #db4613;
+    }
+    #reset {
+      display: none;
+    }
+    body.sim #reset {
+      display: block;
+    }
+    details {
+      position: relative;
+    }
+    summary {
+      list-style: none;
+      padding: 9px;
+      border-radius: 8px;
+    }
+    .menu {
+      position: absolute;
+      z-index: 9;
+      right: 0;
+      top: 46px;
+      width: 186px;
+      padding: 8px;
+      background: white;
+      border-radius: 14px;
+      box-shadow: 0 8px 36px #14223330;
+    }
+    .menu > * {
+      display: block;
+      width: 100%;
+      text-align: left;
+      padding: 10px;
+      border: none;
+    }
+    .menu a {
+      font-size: 13px;
+    }
+    #clear,
+    #del {
+      color: #bb4034;
+    }
+    main {
+      height: calc(100vh - 68px);
+      height: calc(100dvh - 68px);
+      display: grid;
+      grid-template-columns: 246px minmax(0, 1fr);
+    }
+    aside {
+      background: white;
+      overflow: auto;
+      -webkit-overflow-scrolling: touch;
+      scrollbar-width: thin;
+      padding: 19px 16px;
+    }
+    h3 {
+      font-size: 17px;
+      margin: 0 0 14px;
+    }
+    p,
+    small {
+      color: #637083;
+      line-height: 1.65;
+    }
+    small {
+      font-size: 12px;
+    }
+    nav {
+      background: #f1f4f7;
+      border-radius: 10px;
+      padding: 4px;
+      margin-bottom: 14px;
+      gap: 0;
+    }
+    nav button {
+      padding: 7px 0;
+      flex: 1;
+      border: none;
+      background: none;
+      color: #647285;
+      font-size: 13px;
+    }
+    nav button.active {
+      color: #1d354b;
+      background: white;
+      box-shadow: 0 1px 5px #23324424;
+    }
+    #tools {
+      display: grid;
+      grid-template-columns: 1fr 1fr;
+      gap: 9px;
+      margin-bottom: 14px;
+    }
+    #tools button {
+      display: flex;
+      align-items: center;
+      flex-direction: column;
+      justify-content: center;
+      padding: 10px 0;
+      font-size: 13px;
+      background: #f8fafc;
+      border: 1px solid #e6ebf0;
+      border-radius: 13px;
+      touch-action: none;
+    }
+    #tools button:hover,
+    #tools button.active {
+      border-color: #078576;
+      background: #eafaf6;
+    }
+    #tools svg {
+      width: 70px;
+      height: 47px;
+      margin-bottom: 4px;
+      filter: drop-shadow(1px 3px 2px #31476525);
+    }
+    [hidden],
+    #tools button[hidden] {
+      display: none !important;
+    }
+    section {
+      position: relative;
+      overflow: hidden;
+      background: radial-gradient(ellipse at 52% 44%, #42596e, #253849 85%);
+      display: flex;
+      flex-direction: column;
+    }
+    .bar,
+    footer {
+      justify-content: space-between;
+      color: #d7e1ed;
+      padding: 12px 18px;
+      font-size: 13px;
+    }
+    .bar button,
+    footer select,
+    footer button {
+      background: #20314199;
+      border-color: #ffffff26;
+      color: #edf5ff;
+      font-size: 13px;
+      padding: 7px 12px;
+    }
+    .bar button.active,
+    .bar button:hover {
+      background: #f3fbff;
+      color: #153956;
+    }
+    .bar label {
+      display: flex;
+      align-items: center;
+      gap: 6px;
+    }
+    .bar input {
+      accent-color: #22ba99;
+      width: 16px;
+      height: 16px;
+    }
+    #watch {
+      position: relative;
+    }
+    #timer {
+      display: inline-flex;
+      align-items: center;
+      gap: 5px;
+      padding: 6px 12px;
+      border-radius: 999px;
+      background: #132230cc;
+      border: 1px solid #ffffff30;
+      color: #f4fbff;
+      font-size: 13px;
+      font-weight: 700;
+      font-variant-numeric: tabular-nums;
+      white-space: nowrap;
+    }
+    #timer:hover {
+      background: #1c3246;
+    }
+    #timer.run {
+      border-color: #ff9c66;
+      color: #fff2e8;
+    }
+    #timer.done {
+      background: #0d8f77;
+      border-color: #5eead4;
+      color: #ffffff;
+    }
+    .watch-menu {
+      position: absolute;
+      right: 0;
+      top: 42px;
+      z-index: 10;
+      width: 240px;
+      padding: 12px;
+      background: white;
+      color: #243448;
+      border-radius: 14px;
+      box-shadow: 0 10px 32px #0c1b2944;
+    }
+    .watch-head {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      margin-bottom: 8px;
+      font-size: 13px;
+    }
+    .watch-head button {
+      background: #f1f5f9;
+      border: 1px solid #dde3ea;
+      color: #64748b;
+      padding: 4px 8px;
+      font-size: 11px;
+      border-radius: 7px;
+      min-height: 0;
+    }
+    #watchLog {
+      max-height: 220px;
+      overflow: auto;
+      display: flex;
+      flex-direction: column;
+      gap: 6px;
+      font-size: 12px;
+      font-variant-numeric: tabular-nums;
+    }
+    .watch-item {
+      padding: 7px 9px;
+      border-radius: 9px;
+      background: #f8fafc;
+      border: 1px solid #e6ebf0;
+    }
+    .watch-item.all {
+      background: #ecfdf8;
+      border-color: #7ee2cc;
+    }
+    .watch-item b {
+      color: #0b6e5e;
+      font-size: 13px;
+    }
+    .watch-item small {
+      display: block;
+      margin-top: 2px;
+      font-size: 11px;
+      color: #64748b;
+    }
+    canvas {
+      display: block;
+      min-height: 0;
+      flex: 1;
+      width: 100%;
+      touch-action: none;
+      cursor: crosshair;
+      filter: drop-shadow(10px 16px 15px #0c1b2988);
+    }
+    #marquee {
+      position: absolute;
+      pointer-events: none;
+      border: 1.5px solid #22c5a8;
+      background: rgba(34, 197, 168, 0.16);
+      border-radius: 4px;
+      z-index: 5;
+    }
+    footer {
+      padding: 8px 18px 14px;
+    }
+    #msg {
+      color: #fff;
+      font-weight: 600;
+    }
+    #inspector {
+      margin-top: 12px;
+      padding: 10px;
+      background: #f8fafc;
+      border: 1px solid #e4eaf0;
+      border-radius: 12px;
+    }
+    #props {
+      display: flex;
+      flex-direction: column;
+      gap: 7px;
+    }
+    #props .sel-head {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      font-size: 13px;
+      font-weight: 700;
+      color: #1d354b;
+    }
+    #props .sel-head button {
+      border: none;
+      background: none;
+      padding: 2px 6px;
+      color: #647285;
+      font-size: 14px;
+    }
+    #props .sel-row {
+      display: flex;
+      align-items: center;
+      gap: 5px;
+    }
+    #props .sel-row span {
+      font-size: 12px;
+      font-weight: 600;
+      color: #637083;
+      margin-right: 2px;
+      white-space: nowrap;
+    }
+    #props .sel-row button {
+      flex: 1;
+      padding: 6px 4px;
+      font-size: 12px;
+      border-radius: 8px;
+      white-space: nowrap;
+    }
+    #showcaseBtn {
+      width: 100%;
+      margin-top: 10px;
+      padding: 9px 10px;
+      font-size: 13px;
+      color: #0b6e5e;
+      background: #e6f8f4;
+      border: 1px solid #8ad8c7;
+      border-radius: 10px;
+      text-align: center;
+    }
+    #showcaseBtn:hover {
+      background: #d5f3ec;
+    }
+    #tips {
+      margin-top: 16px;
+      border-top: 1px solid #edf1f6;
+      padding-top: 10px;
+      font-size: 13px;
+    }
+    #tips summary {
+      padding: 6px 0;
+    }
+    @media (max-width: 1024px) {
+      header {
+        padding: 0 max(12px, env(safe-area-inset-right)) 0
+          max(12px, env(safe-area-inset-left));
+        gap: 6px;
+      }
+      main {
+        grid-template-columns: 214px minmax(0, 1fr);
+      }
+      aside {
+        padding: 14px 12px;
+      }
+      .bar {
+        flex-wrap: wrap;
+        gap: 6px;
+        padding: 8px 12px;
+      }
+      .bar button {
+        padding: 7px 10px;
+        font-size: 12px;
+      }
+    }
+    @media (max-width: 1024px) and (orientation: portrait) {
+      main {
+        display: flex;
+        flex-direction: column-reverse;
+      }
+      aside {
+        height: auto;
+        max-height: 30%;
+        padding: 10px max(12px, env(safe-area-inset-right))
+          max(10px, env(safe-area-inset-bottom))
+          max(12px, env(safe-area-inset-left));
+        border-top: 1px solid #e4e7ec;
+      }
+      section {
+        flex: 1;
+        min-height: 0;
+      }
+      #library h3,
+      #library small {
+        display: none;
+      }
+      #tools {
+        display: flex;
+        overflow-x: auto;
+        gap: 8px;
+        margin-bottom: 6px;
+      }
+      #tools button {
+        flex: 1 0 84px;
+        padding: 6px 4px;
+        touch-action: pan-x;
+      }
+      #tools svg {
+        width: 56px;
+        height: 36px;
+        margin-bottom: 2px;
+      }
+      #inspector {
+        margin-top: 6px;
+        padding: 8px 10px;
+      }
+      #showcaseBtn {
+      width: 100%;
+      margin-top: 10px;
+      padding: 9px 10px;
+      font-size: 13px;
+      color: #0b6e5e;
+      background: #e6f8f4;
+      border: 1px solid #8ad8c7;
+      border-radius: 10px;
+      text-align: center;
+    }
+    #showcaseBtn:hover {
+      background: #d5f3ec;
+    }
+    #tips {
+        margin-top: 8px;
+        padding-top: 6px;
+      }
+    }
+    @media (pointer: coarse) {
+      button,
+      select {
+        min-height: 38px;
+      }
+      .bar button,
+      footer button,
+      footer select {
+        min-height: 36px;
+        padding: 7px 12px;
+      }
+      #props .sel-row button {
+        min-height: 36px;
+      }
+    }
+    @media (max-width: 760px) {
+      header {
+        height: 56px;
+        padding: 0 8px;
+        gap: 4px;
+      }
+      .brand {
+        font-size: 15px;
+        gap: 4px;
+      }
+      .brand svg {
+        width: 26px;
+      }
+      .brand b {
+        display: none;
+      }
+      button,
+      summary,
+      #run,
+      .bar button {
+        padding: 7px;
+        font-size: 12px;
+      }
+      main {
+        height: calc(100dvh - 56px);
+        display: flex;
+        flex-direction: column-reverse;
+      }
+      aside {
+        height: 32%;
+        padding: 8px 12px;
+      }
+      section {
+        flex: 1;
+        min-height: 0;
+      }
+      .bar,
+      footer {
+        padding: 6px;
+        gap: 3px;
+        font-size: 11px;
+      }
+      .bar .row {
+        gap: 3px;
+      }
+      .bar button {
+        padding: 6px;
+      }
+      .bar label {
+        font-size: 0;
+      }
+      #tools {
+        display: flex;
+        overflow: auto;
+        gap: 6px;
+      }
+      #tools button {
+        min-width: 82px;
+        padding: 4px;
+        touch-action: pan-x;
+      }
+      #library h3 {
+        display: none;
+      }
+      nav {
+        margin: 0 0 6px;
+      }
+      #inspector {
+        margin-top: 6px;
+        padding: 6px 8px;
+      }
+      #msg {
+        font-size: 11px;
+      }
+      footer .row {
+        gap: 3px;
+      }
+      body.sim #erase,
+      body.sim #undo {
+        display: none;
+      }
+    }
+  
+    body { display:flex; flex-direction:column; height:100vh; height:100dvh }
+    body > header { flex:none }
+    body > main { flex:1; min-height:0; height:auto }
+    #credits {
+      flex:none; text-align:center; border-top:1px solid #d8dadd;
+      padding:6px 4px calc(6px + env(safe-area-inset-bottom));
+      background:#faf9f5; color:#526071; font-size:12px; line-height:1.5;
+      letter-spacing:0;
+    }
+    #credits button {font:inherit;color:inherit;border:0;background:none;padding:2px 4px;min-height:0}
+    #credits button:hover, #credits button:focus-visible {color:#006f63;text-decoration:underline}
+    .notice {width:min(440px,92vw);padding:24px;border:none;border-radius:16px;color:#26394a;line-height:1.75;word-break:keep-all}
+    .notice::backdrop {background:#10233488}
+    .notice h2 {margin:0;font-size:19px}
+    .notice form {text-align:right}
+    .notice a {color:#086e64;text-decoration:underline}
+    @media(max-width:480px){#credits {font-size:11px}}
+    @media(max-height:650px){#credits div{display:inline;margin-right:8px}#credits{padding-block:2px;font-size:11px}}
+  body>header{background:linear-gradient(110deg,#211a59,#492490);color:white}
+header .brand{color:white}
+header #undo,header #erase,header #reset,header details button{color:#251e52}
+header #erase.active{background:#ffd657;color:#271650}
+#tools button{border-radius:15px;border:2px solid #dedaf9;box-shadow:0 3px #e3dff7}
+#tools button:hover{background:#f4edff;border-color:#9366ff}
+#tools button.active{background:#ebe4ff;color:#361e9a;border-color:#7044ee}
+#ballsLeft{white-space:nowrap;font:bold 14px system-ui;color:#ffe472;padding:5px}#ballsLeft.full{color:#61ffcb}
+header #run{background:linear-gradient(#ff9661,#fb4b37);box-shadow:0 3px #952045}
+@media(max-width:680px){header .brand{display:none!important}#ballsLeft{margin-right:auto;font-size:12px}}
+</style>
+  <header>
+    <div class="brand">
+      <svg viewBox="0 0 40 40">
+        <rect width="40" height="40" rx="12" fill="#112f41" />
+        <circle cx="14" cy="11" r="5" fill="#ff793d" />
+        <path
+          d="M8 18L31 23M31 28L10 33"
+          stroke="#f4fff9"
+          stroke-linecap="round"
+          stroke-width="3.4"
+        /></svg
+      >롤링볼 공방 <b>3D</b>
+    </div>
+    <span id="ballsLeft">구슬 0/4</span><button id="undo" title="되돌리기">↶ 되돌리기</button
+    ><button id="erase">지우개</button><button id="reset">편집</button
+    ><button id="run">▶ 굴리기</button>
+    <details id="more">
+      <summary aria-label="더 보기">•••</summary>
+      <div class="menu">
+        <button id="save">설계 저장</button><button id="open">파일 열기</button
+        ><button id="showcaseMenu">★ 4구 최장 기록 예시</button><input type="file" hidden id="file" accept=".json" /><a
+          href="../../?classic"
+          target="_top"
+          >기존 3D 공방 ↗</a
+        ><button id="clear">보드 전체 비우기</button>
+      </div>
+    </details>
+  </header>
+  <main>
+    <aside>
+      <div id="library">
+        <h3>부품함</h3>
+        <div id="tools"></div>
+        <small>부품을 선택한 뒤 보드를 누르거나, 띠는 시작점에서 끝점으로 끌어 놓아요.</small>
+      </div>
+      <div id="inspector" hidden>
+        <div id="props"></div>
+      </div>
+      <button id="showcaseBtn" type="button">★ 예시 작품 (4구 · 75초)</button>
+      <div id="tips">
+        <details>
+          <summary>핀은 어떻게 꽂나요?</summary>
+          <p>
+            부품함에서 핀을 골라 레일 안쪽을 누르면 회전축(1개)·고정핀(2개)이
+            꽂혀요. 공 위에 핀을 가져다 놓으면 공은 그대로 두고 딱 걸리는
+            위치에 자동으로 꽂히고, 놓은 뒤 바로 끌어서 미세 조절할 수 있어요.
+          </p>
+        </details>
+        <details>
+          <summary>도전 과제 3가지</summary>
+          <p>
+            <b>밀고 빠지기</b><br />일직선인 두 경사로 사이를 구슬보다 넓게 비워
+            보세요. 밀기 카트를 핀 없이 걸치세요. A가 턱을 밀면 B가 굴러가고 A는
+            틈으로 빠질까요?
+          </p>
+          <p>
+            <b>세로지레</b><br />세워 둔 띠의 위쪽에 핀 하나를 꽂으세요.
+            아래쪽에 A를 부딪혀 위의 B를 밀어 보세요.
+          </p>
+          <p>
+            <b>가로지레</b><br />한쪽 끝에 B를 올리고 받침 핀을 놓으세요.
+            반대쪽에 A를 떨어뜨리면 B가 왼쪽으로 굴러갈까요?
+          </p>
+        </details>
+      </div>
+    </aside>
+    <section>
+      <div class="bar">
+        <div class="row">
+          <button id="front">정면</button><button id="angle">입체</button
+          ><button id="orbit" title="드래그로 보드 3D 회전 (우클릭 드래그 가능)">
+            3D 회전
+          </button><button id="pan" title="드래그로 보드 전체 이동 (빈 공간·Shift 드래그 가능)">
+            화면 이동
+          </button>
+        </div>
+        <div class="row">
+          <details id="watch">
+            <summary id="timer" title="측정 기록 보기">⏱ 0.00초</summary>
+            <div class="watch-menu">
+              <div class="watch-head">
+                <strong>스톱워치 기록</strong>
+                <button id="clearLog" type="button">초기화</button>
+              </div>
+              <div id="watchLog">
+                <small>모든 구슬이 도착통에 모이면 걸린 시간이 자동으로 기록돼요.</small>
+              </div>
+            </div>
+          </details>
+          <label
+            ><input
+              type="checkbox"
+              id="snap"
+              checked
+              aria-label="자동 맞춤"
+            />자동 맞춤</label
+          >
+        </div>
+      </div>
+      <canvas id="board" width="1600" height="1400"></canvas>
+      <div id="marquee" hidden></div>
+      <footer>
+        <span id="msg"></span>
+        <div class="row">
+          <select id="boardSize" aria-label="판 크기">
+            <option value="800x700">80×70 cm</option>
+            <option value="1000x800" selected>100×80 cm</option>
+            <option value="1200x900">120×90 cm</option>
+            <option value="1600x1100">160×110 cm</option></select
+          ><select id="speed" aria-label="속도">
+            <option value="1">1배속</option>
+            <option value=".5">0.5배속</option>
+            <option value=".25">0.25배속</option></select
+          ><button id="minus">−</button><button id="plus">＋</button>
+        </div>
+      </footer>
+    </section>
+  </main>
+  <div id="credits" role="contentinfo">
+    <div>Copyright © 2026 여수발명교육센터. All rights reserved.</div>
+    <button type="button" onclick="document.getElementById('useTerms').showModal()">이용약관</button> ·
+    <button type="button" onclick="document.getElementById('dataNotice').showModal()">개인정보 처리방침</button>
+  </div>
+  <dialog class="notice" id="useTerms" aria-labelledby="termsTitle" onkeydown="event.stopPropagation()">
+    <h2 id="termsTitle">이용약관</h2>
+    <p>롤링볼 공방은 학생들이 장치를 설계하고 작동 원리를 실험하는 교육용 시뮬레이터입니다. 수업과 개인 학습에 이용할 수 있습니다.</p>
+    <p>실제 장치의 움직임은 재료와 조립 상태에 따라 달라질 수 있습니다. 설계를 보관하려면 화면을 닫기 전에 ‘설계 저장’을 선택하세요.</p>
+    <form method="dialog"><button>닫기</button></form>
+  </dialog>
+  <dialog class="notice" id="dataNotice" aria-labelledby="dataTitle" onkeydown="event.stopPropagation()">
+    <h2 id="dataTitle">개인정보 처리방침</h2>
+    <p>롤링볼 공방은 회원 가입이나 이름 입력 없이 이용할 수 있습니다. 설계와 실험 기록은 브라우저에서 처리하며 공방 서버로 전송하지 않습니다. 저장한 설계 파일은 기기에서 직접 삭제할 수 있습니다.</p>
+    <p>GitHub Pages로 접속하면 GitHub가 보안을 위해 접속자의 IP 주소를 기록합니다. <a target="_blank" rel="noopener noreferrer" href="https://docs.github.com/en/pages/getting-started-with-github-pages/what-is-github-pages">GitHub Pages 안내</a></p>
+    <form method="dialog"><button>닫기</button></form>
+  </dialog>
+  <script src="matter.min.js"></script>
+  <script src="view.js?v=orient1"></script>
+  <script src="board.js?v=demo2"></script>
+</html>

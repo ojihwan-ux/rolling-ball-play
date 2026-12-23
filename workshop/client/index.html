@@ -1,0 +1,51 @@
+<!doctype html><html lang="ko"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>여수발명교육센터 온라인 발명공방</title>
+<style>
+*{box-sizing:border-box}body{margin:0;color:#172247;font:16px "Malgun Gothic",system-ui,sans-serif;letter-spacing:-.04em;min-height:100dvh;display:flex;flex-direction:column;background:radial-gradient(#ccd4f078 1px,transparent 1.5px) 0 0/24px 24px,#f5f7ff}header,footer{padding:18px 5vw;display:flex;align-items:center;gap:12px;background:white;border-bottom:1px solid #e2e6f4}header b{font-size:20px;letter-spacing:-.06em}header small{border-left:1px solid #daddeb;padding-left:14px;color:#677297;font-weight:bold}header button{margin-left:auto;border:1px solid #dce0ef;border-radius:25px;background:white;font:inherit;font-size:14px;padding:9px 18px;color:#36446d;cursor:pointer}main{width:min(990px,92%);margin:auto;padding:32px 0;text-align:center}h1{margin:12px 0 26px;font-size:clamp(33px,4.5vw,58px);line-height:1.17;letter-spacing:-.08em;font-weight:1000}h1 span{color:#5a48e5}.eyebrow{color:#5445d8;font-weight:900;font-size:14px;letter-spacing:.02em}#games{display:grid;grid-template-columns:1fr 1fr;gap:24px;text-align:left}.game{display:block;border:6px solid white;border-radius:30px;overflow:hidden;box-shadow:0 14px 32px #29357114,0 2px 3px #24226612;text-decoration:none;color:inherit;background:white;transition:.2s}.game[href]:hover{transform:translateY(-6px);box-shadow:0 18px 35px #2a277e29}.art{position:relative;overflow:hidden;border-radius:24px;background:radial-gradient(ellipse at 55% 115%,#9858ff,#4f42d3 66%,#302593)}.art svg{width:100%;display:block}.game:nth-child(2) .art{background:linear-gradient(#81dbec,#d6fbf1)}.tag{position:absolute;top:16px;left:16px;padding:6px 13px;background:#fff;border-radius:20px;font-size:13px;font-weight:900;color:#5943cc}.game:nth-child(2) .tag{color:#096762}.caption{display:flex;align-items:center;justify-content:space-between;padding:19px 18px;gap:8px}h2{font-weight:1000;font-size:clamp(22px,2.3vw,30px);letter-spacing:-.07em;margin:0 0 6px}p{color:#606b87;margin:0;font-size:15px;line-height:1.6}.arrow{display:none;background:#5943dd;color:white;width:46px;height:46px;border-radius:50%;font:28px/44px system-ui;text-align:center;flex:none}a[href] .arrow{display:block}#login{margin:26px auto 0;display:grid;justify-items:center;gap:10px}#login a{color:#485582;font-size:14px;text-underline-offset:4px}#warning{color:#a83729}footer{justify-content:center;background:none;color:#727b97;font-size:12px;border:0}#g{min-height:42px}[hidden]{display:none!important}
+@media(max-width:670px){header{padding:12px 4%}header b{font-size:17px}header small{display:none}main{padding:25px 0}#games{grid-template-columns:1fr;gap:14px}.game{border-radius:21px}.art{border-radius:17px}.art svg{height:170px}.caption{padding:10px 12px}p{font-size:13px}.tag{font-size:11px;left:9px;top:9px}#login{margin:0 0 18px}main{display:flex;flex-direction:column}#games{order:3}h1{margin-bottom:18px}}
+body:has(.entry){background:radial-gradient(ellipse at 10% 90%,#d9f8f5,transparent 50%),radial-gradient(ellipse at 93% 4%,#e5ddff,transparent 60%),#f2f5ff}body:has(.entry) header{display:none}main.entry{width:min(92%,510px);background:white;padding:42px 10px 48px;border-radius:36px;box-shadow:0 22px 70px #473f8d19;margin:auto}main.entry h1{font-size:clamp(32px,8vw,52px);margin:9px 0 0}main.entry .eyebrow{font-size:18px;margin-top:15px}#lamp{margin:auto}#login{margin:15px auto 0;gap:22px}#warning:empty{display:none}body:has(.entry) footer{position:absolute;top:100%;width:100%;transform:translateY(-100%)}@media(max-height:590px){body:has(.entry) footer{position:static;transform:none}main.entry{padding:18px 0}#lamp{height:80px}}
+</style>
+<header><svg width="38" height="38" viewBox="0 0 40 40"><rect width="40" height="40" rx="13" fill="#5745db"/><path fill="#ffdf58" d="M20 4 24 16 36 20 24 24 20 36 16 24 4 20 16 16Z"/><circle cx="30" cy="9" r="3" fill="white"/></svg><b>여수발명교육센터</b><small>온라인 발명공방</small><button id="logout" hidden>로그아웃</button></header>
+<main class="entry"><svg id="lamp" viewBox="0 0 240 136" width="215" aria-hidden="true"><circle cx="120" cy="68" r="64" fill="#f2efff"/><g transform="rotate(12 120 68)" stroke-width="5" stroke-linejoin="round" stroke-linecap="round"><path d="M106 96C106 78 83 77 83 54a37 37 0 1 1 74 0c0 23-23 24-23 42Z" fill="#ffda55" stroke="#382e72"/><path d="M94 51q2-15 18-21" stroke="white" fill="none"/><path d="M119 95V71l-11-11m12 11 12-11" fill="none" stroke="#ef8728"/><rect x="105" y="95" width="30" height="17" rx="6" fill="#867aff" stroke="#382e72"/><path d="M115 118h10" stroke="#382e72"/></g><path d="m48 28 5 14 13 5-13 4-5 14-5-14-14-4 14-5zm142 47 5 14 14 5-14 5-5 14-5-14-14-5 14-5z" fill="#7360ee"/><circle cx="191" cy="28" r="7" fill="#35c9b0"/><circle cx="57" cy="99" r="6" fill="#ff9877"/></svg><div class="eyebrow">여수발명교육센터</div><h1 id="title">온라인 <span>발명공방</span></h1>
+<div id="games" hidden>
+<a class="game"><div class="art"><svg viewBox="0 0 480 260">
+<defs><linearGradient id="track"><stop stop-color="#41e5ff"/><stop offset=".55" stop-color="#9eaaff"/><stop offset="1" stop-color="#ff75c9"/></linearGradient><path id="road" d="M-14 60Q129 138 325 91C497 50 509 163 333 206Q144 252 32 163"/><radialGradient id="shine" cx=".33" cy=".19" r=".84"><stop stop-color="white" stop-opacity=".72"/><stop offset=".48" stop-color="white" stop-opacity="0"/><stop offset="1" stop-color="#4b184a" stop-opacity=".34"/></radialGradient>
+<g id="ball"><circle r="42" fill="currentColor"/><circle r="42" fill="url(#shine)"/><path d="M-27-18Q-21-29-9-30" stroke="#fff" stroke-width="6" stroke-linecap="round" fill="none"/><path d="M-13 0v6m26-6v6M-6 11q6 10 12 0" stroke="#351d4c" stroke-linecap="round" stroke-width="5" fill="none"/></g></defs>
+<g fill="none" stroke-linecap="round"><use href="#road" stroke="#291d85" stroke-width="48" y="11"/><use href="#road" stroke="#7362eb" stroke-width="44" y="7"/><use href="#road" stroke="#f8feff" stroke-width="41"/><use href="#road" stroke="url(#track)" stroke-width="36"/><use href="#road" stroke="#fff" stroke-width="3" stroke-dasharray="10 20"/></g>
+<use href="#ball" transform="translate(145 72) scale(.65)" color="#ff76af"/><use href="#ball" transform="translate(248 65) rotate(-12) scale(.83)" color="#43f6d2"/><use href="#ball" transform="translate(359 138) rotate(15)" color="#61bfff"/><use href="#ball" transform="translate(185 156) rotate(-14) scale(1.34)" color="#ffce19"/>
+<path fill="#fff89c" d="M70 115l5 15 15 5-15 5-5 15-5-15-15-5 15-5zm313-89 5 15 15 5-15 5-5 15-5-15-15-5 15-5zm-99 100 4 12 12 4-12 4-4 12-4-12-12-4 12-4z"/></svg><div class="tag">운동과 힘</div></div><div class="caption"><div><h2>롤링볼 페스타</h2><p>레일과 지레로 구슬 네 개를 차례로 출발시켜요.</p></div><span class="arrow">→</span></div></a>
+<a class="game"><div class="art"><svg viewBox="0 0 480 260"><path d="M0 176Q105 93 237 178T480 148V260H0" fill="#7bd6b9"/><circle cx="380" cy="55" r="29" fill="#fff6b1"/><path d="M0 210Q138 146 274 189T480 173V260H0" fill="#52b79e"/><ellipse cx="240" cy="221" rx="172" ry="27" fill="#217f7744"/><ellipse cx="240" cy="211" rx="174" ry="37" fill="#268877"/><ellipse cx="240" cy="202" rx="174" ry="37" fill="#fef2cd"/><g id="blocks"></g></svg><div class="tag">무게와 균형</div></div><div class="caption"><div><h2>나무탑 연구소</h2><p>카프라를 한 조각씩 쌓아 튼튼한 탑에 도전해요.</p></div><span class="arrow">→</span></div></a>
+</div>
+<div id="login"><p id="prompt">Google 계정으로 로그인해 공방에 입장하세요.</p><div id="g"></div><span id="warning" role="alert"></span></div></main>
+<footer>© 2026 여수발명교육센터. All rights reserved.</footer>
+<script>
+const $=id=>document.getElementById(id)
+let blocks=[]
+function plank(x,z,h,w,d,t){
+ let pt=(a,b,c)=>[240+(a-b)*.88,205+(a+b)*.26-c]
+ let P=(i,j,k)=>pt(x+i*w/2,z+j*d/2,h+k*t)
+ let side=(color,...ps)=>'<polygon stroke="#965321" stroke-width=".65" stroke-linejoin="round" fill="'+color+'" points="'+ps.join(' ')+'"/>'
+ blocks.push([h,x+z,side('#ba6b30',P(1,-1,0),P(1,1,0),P(1,1,1),P(1,-1,1))+side('#efa955',P(-1,1,0),P(1,1,0),P(1,1,1),P(-1,1,1))+side('#ffdb94',P(-1,-1,1),P(1,-1,1),P(1,1,1),P(-1,1,1))])
+}
+for(let i=0;i<13;i++){let r=46-6*Math.floor(i/4);if(i%4===3){for(let j=-2;j<=2;j++)plank(j*23,0,i*13,23,115,13)}else for(let j of [-r,r])i%2?plank(j,0,i*13,11,115,13):plank(0,j,i*13,115,11,13)}
+plank(-105,29,0,76,15,7);plank(-110,49,0,76,15,7);plank(108,-23,0,15,82,9)
+$('blocks').innerHTML=blocks.sort((a,b)=>a[0]-b[0]||a[1]-b[1]).map(b=>b[2]).join('')
+let key=localStorage.festaKey||crypto.randomUUID();localStorage.festaKey=key
+async function api(action,credential){let r=await fetch('/api',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({action,key,credential})});let d=await r.json();if(!r.ok)throw Error(d.error);return d}
+function fail(e){$('warning').textContent=e.message||'Google 로그인을 불러오지 못했어요. 새로고침해 주세요.'}
+async function init(){
+ const d=await api('portal')
+ if(d.signed){
+ document.querySelector('main').classList.remove('entry');$('lamp').hidden=true;$('lamp').style.display='none';$('games').hidden=false
+ $('login').hidden=true;$('logout').hidden=false;$('title').innerHTML='시작할 <span>게임을 골라요</span>'
+ document.querySelectorAll('.game').forEach((a,i)=>a.href=i?'/wood/index.html':'/marble.html')
+ return
+ }
+ if(!d.client)return fail({})
+ const s=document.createElement('script');s.src='https://accounts.google.com/gsi/client?hl=ko';s.onerror=fail
+ s.onload=()=>{google.accounts.id.initialize({client_id:d.client,auto_select:false,callback:async r=>{try{await api('google',r.credential);location.replace('/')}catch(e){fail(e)}}});google.accounts.id.renderButton($('g'),{shape:'pill',size:'large',text:'continue_with',width:300})}
+ document.head.append(s)
+}
+$('logout').onclick=async()=>{await api('logout');location.replace('/')}
+window.onpageshow=e=>{if(e.persisted)location.reload()}
+init().catch(fail)
+</script></html>
